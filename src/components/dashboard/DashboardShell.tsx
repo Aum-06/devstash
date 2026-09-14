@@ -71,7 +71,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onToggleSidebar={handleToggleSidebar} />
-        <main className="flex-1 p-4">{children}</main>
+        <main className="flex-1 p-6">{children}</main>
       </div>
     </div>
   );
