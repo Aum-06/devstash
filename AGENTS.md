@@ -1,9 +1,19 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# DevStash
 
-# This is NOT the Next.js you know
+A developer knowledge hub for snippets, commands, prompts, links, files, notes, images and custom types.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+## Context Files
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+Read the following to get the full context of the project:
 
-<!-- END:nextjs-agent-rules -->
+- @context/project-overview.md
+- @context/coding-standards.md
+- @context/ai-interaction.md
+- @context/current-feature.md
+
+## Commands
+
+- `npm run dev` / `npm run build` / `npm run start`
+- `npm run lint` (eslint flat config, `eslint-config-next` core-web-vitals + typescript)
+- `npx tsc --noEmit` — no `typecheck` script; run directly. Verify with `lint + tsc` before calling done; run `build` for CSS-ordering issues.
+- No tests, no CI, no `opencode.json` instructions.
