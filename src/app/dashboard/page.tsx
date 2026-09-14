@@ -1,3 +1,17 @@
+import { CollectionsSection } from "@/components/dashboard/CollectionsSection";
+import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { DashboardStats } from "@/components/dashboard/DashboardStats";
+import { PinnedSection } from "@/components/dashboard/PinnedSection";
+import { RecentItemsSection } from "@/components/dashboard/RecentItemsSection";
+
 export default function DashboardPage() {
-  return <h2 className="text-lg font-semibold">Main</h2>;
+  return (
+    <div className="space-y-8">
+      <DashboardHeader />
+      <DashboardStats />
+      <PinnedSection />
+      <CollectionsSection />
+      <RecentItemsSection />
+    </div>
+  );
 }
