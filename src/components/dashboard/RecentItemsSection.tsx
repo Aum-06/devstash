@@ -32,7 +32,7 @@ function RecentCard({ item, index }: { item: DashboardItem; index: number }) {
 
   return (
     <Card
-      className="gap-0 rounded-2xl py-5 transition-shadow hover:shadow-lg"
+      className="gap-0 rounded-2xl py-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
       style={{ borderColor: `${itemType.color}66` }}
     >
       <CardContent className="px-5">
