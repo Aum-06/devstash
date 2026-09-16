@@ -1,5 +1,130 @@
 import { prisma } from "../src/lib/prisma";
 
+const DEMO_USER_EMAIL = "demo@devstash.io";
+
+const EXPECTED_COLLECTIONS: Array<{ name: string; items: number }> = [
+  { name: "React Patterns", items: 3 },
+  { name: "AI Workflows", items: 3 },
+  { name: "DevOps", items: 4 },
+  { name: "Terminal Commands", items: 4 },
+  { name: "Design Resources", items: 4 },
+];
+
+const EXPECTED_TYPE_COUNTS: Record<string, number> = {
+  snippet: 4,
+  prompt: 3,
+  command: 5,
+  link: 6,
+};
+
+async function checkDemoUser(): Promise<string> {
+  const user = await prisma.user.findUnique({
+    where: { email: DEMO_USER_EMAIL },
+    select: {
+      id: true,
+      name: true,
+      isPro: true,
+      emailVerified: true,
+      password: true,
+    },
+  });
+
+  if (user === null) {
+    throw new Error(`Demo user ${DEMO_USER_EMAIL} not found — run npm run prisma:seed`);
+  }
+  console.log(
+    `demo user: ${DEMO_USER_EMAIL} (${user.name ?? "no name"}, pro: ${user.isPro}, verified: ${user.emailVerified !== null}, password set: ${user.password !== null})`,
+  );
+
+  if (user.isPro !== false) {
+    throw new Error("Demo user should not be Pro");
+  }
+  if (user.emailVerified === null) {
+    throw new Error("Demo user should be verified");
+  }
+  if (user.password === null) {
+    throw new Error("Demo user should have a password");
+  }
+
+  return user.id;
+}
+
+async function checkDemoSeed(userId: string): Promise<void> {
+  const collections = await prisma.collection.findMany({
+    where: { userId },
+    select: {
+      name: true,
+      description: true,
+      items: {
+        select: {
+          item: {
+            select: {
+              title: true,
+              contentType: true,
+              content: true,
+              url: true,
+              language: true,
+              itemType: { select: { name: true } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { name: "asc" },
+  });
+
+  if (collections.length !== EXPECTED_COLLECTIONS.length) {
+    throw new Error(
+      `Expected ${EXPECTED_COLLECTIONS.length} demo collections, found ${collections.length}`,
+    );
+  }
+
+  const typeCounts: Record<string, number> = {};
+  let totalItems = 0;
+
+  for (const collection of collections) {
+    const expected = EXPECTED_COLLECTIONS.find((c) => c.name === collection.name);
+    if (expected === undefined) {
+      throw new Error(`Unexpected demo collection: ${collection.name}`);
+    }
+    if (collection.items.length !== expected.items) {
+      throw new Error(
+        `Expected ${expected.items} items in ${collection.name}, found ${collection.items.length}`,
+      );
+    }
+
+    console.log(`\n${collection.name} (${collection.items.length} items) — ${collection.description ?? ""}`);
+    for (const { item } of collection.items) {
+      typeCounts[item.itemType.name] = (typeCounts[item.itemType.name] ?? 0) + 1;
+      totalItems += 1;
+
+      if (item.contentType === "URL" && item.url === null) {
+        throw new Error(`Link item missing url: ${item.title}`);
+      }
+      if (item.contentType === "TEXT" && item.content === null) {
+        throw new Error(`Text item missing content: ${item.title}`);
+      }
+
+      const detail = item.url ?? item.language ?? "-";
+      console.log(`  - [${item.itemType.name}] ${item.title} (${item.contentType}, ${detail})`);
+    }
+  }
+
+  for (const [type, count] of Object.entries(EXPECTED_TYPE_COUNTS)) {
+    if ((typeCounts[type] ?? 0) !== count) {
+      throw new Error(`Expected ${count} ${type} items, found ${typeCounts[type] ?? 0}`);
+    }
+  }
+  const extra = Object.keys(typeCounts).filter(
+    (type) => EXPECTED_TYPE_COUNTS[type] === undefined,
+  );
+  if (extra.length > 0) {
+    throw new Error(`Unexpected item types in seed data: ${extra.join(", ")}`);
+  }
+
+  console.log(`\nseed data: ${collections.length} collections, ${totalItems} items`);
+}
+
 async function main(): Promise<void> {
   // 1. Raw connectivity check
   const now = await prisma.$queryRaw<Array<{ now: Date }>>`SELECT NOW()`;
@@ -27,7 +152,11 @@ async function main(): Promise<void> {
     throw new Error(`Expected 7 system types, found ${systemTypes.length}`);
   }
 
-  console.log("DB check passed!");
+  // 4. Demo seed data
+  const demoUserId = await checkDemoUser();
+  await checkDemoSeed(demoUserId);
+
+  console.log("\nDB check passed!");
 }
 
 main()
