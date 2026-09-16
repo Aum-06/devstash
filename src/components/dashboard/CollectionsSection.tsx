@@ -8,37 +8,38 @@ import {
   CardDescription,
   CardTitle,
 } from "@/components/ui/card";
-import { mockCollections, mockItemTypes } from "@/lib/mock-data";
 import {
   ITEM_TYPE_ICONS,
-  collectionColor,
   typeLabel,
-  type DashboardCollection,
 } from "@/components/dashboard/dashboard-helpers";
+import {
+  getRecentCollections,
+  type DashboardCollectionWithTypes,
+} from "@/lib/db/collections";
 
-function typesForCollection(collectionId: string) {
-  let hash = 0;
-  for (let i = 0; i < collectionId.length; i += 1) {
-    hash = (hash * 31 + collectionId.charCodeAt(i)) >>> 0;
-  }
-  const count = (hash % 2) + 1;
-  const start = hash % mockItemTypes.length;
-  return Array.from(
-    { length: count },
-    (_, i) => mockItemTypes[(start + i) % mockItemTypes.length],
-  );
-}
-
-function CollectionCard({ collection }: { collection: DashboardCollection }) {
-  const types = typesForCollection(collection.id);
-
+function CollectionCard({
+  collection,
+}: {
+  collection: DashboardCollectionWithTypes;
+}) {
   return (
-    <Card className="gap-0 rounded-2xl py-5 transition-shadow hover:shadow-lg">
+    <Card
+      className="gap-0 rounded-2xl py-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
+      style={
+        collection.dominantColor
+          ? { borderColor: `${collection.dominantColor}66` }
+          : undefined
+      }
+    >
       <CardContent className="px-5">
         <div className="flex items-center gap-2">
           <span
             className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: collectionColor(collection.id) }}
+            style={
+              collection.dominantColor
+                ? { backgroundColor: collection.dominantColor }
+                : undefined
+            }
             aria-hidden="true"
           />
           <CardTitle className="min-w-0 flex-1 truncate text-base">
@@ -50,7 +51,7 @@ function CollectionCard({ collection }: { collection: DashboardCollection }) {
           {collection.itemCount} items
         </CardDescription>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-          {types.map((type) => {
+          {collection.types.map((type) => {
             const Icon = ITEM_TYPE_ICONS[type.icon] ?? Code;
             return (
               <span key={type.id} className="flex items-center gap-1.5">
@@ -71,10 +72,8 @@ function CollectionCard({ collection }: { collection: DashboardCollection }) {
   );
 }
 
-export function CollectionsSection() {
-  const recentCollections = [...(mockCollections as DashboardCollection[])]
-    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-    .slice(0, 4);
+export async function CollectionsSection() {
+  const recentCollections = await getRecentCollections(6);
 
   return (
     <section aria-label="Collections">

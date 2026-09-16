@@ -1,16 +1,15 @@
 import { Archive, Folder, Pin } from "lucide-react";
 
 import { Card, CardContent, CardDescription } from "@/components/ui/card";
-import { mockCollections, mockItems, mockItemTypeCounts } from "@/lib/mock-data";
+import { mockItems, mockItemTypeCounts } from "@/lib/mock-data";
+import { getCollectionStats } from "@/lib/db/collections";
 
-export function DashboardStats() {
+export async function DashboardStats() {
   const totalItems = Object.values(mockItemTypeCounts).reduce(
     (sum, count) => sum + count,
     0,
   );
-  const favorites = mockCollections.filter(
-    (collection) => collection.isFavorite,
-  ).length;
+  const { total: totalCollections, favorites } = await getCollectionStats();
   const pinned = mockItems.filter((item) => item.isPinned).length;
 
   const stats = [
@@ -22,7 +21,7 @@ export function DashboardStats() {
     },
     {
       label: "Collections",
-      value: mockCollections.length,
+      value: totalCollections,
       sub: `${favorites} favorites`,
       Icon: Folder,
     },
@@ -37,7 +36,10 @@ export function DashboardStats() {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {stats.map(({ label, value, sub, Icon }) => (
-        <Card key={label} className="gap-0 rounded-2xl py-5">
+        <Card
+          key={label}
+          className="gap-0 rounded-2xl py-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
+        >
           <CardContent className="px-5">
             <div className="flex items-center justify-between">
               <CardDescription>{label}</CardDescription>
