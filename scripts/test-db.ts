@@ -2,12 +2,16 @@ import { prisma } from "../src/lib/prisma";
 
 const DEMO_USER_EMAIL = "demo@devstash.io";
 
-const EXPECTED_COLLECTIONS: Array<{ name: string; items: number }> = [
-  { name: "React Patterns", items: 3 },
-  { name: "AI Workflows", items: 3 },
-  { name: "DevOps", items: 4 },
-  { name: "Terminal Commands", items: 4 },
-  { name: "Design Resources", items: 4 },
+const EXPECTED_COLLECTIONS: Array<{
+  name: string;
+  items: number;
+  isFavorite: boolean;
+}> = [
+  { name: "React Patterns", items: 3, isFavorite: true },
+  { name: "AI Workflows", items: 3, isFavorite: false },
+  { name: "DevOps", items: 4, isFavorite: false },
+  { name: "Terminal Commands", items: 4, isFavorite: true },
+  { name: "Design Resources", items: 4, isFavorite: false },
 ];
 
 const EXPECTED_TYPE_COUNTS: Record<string, number> = {
@@ -16,6 +20,12 @@ const EXPECTED_TYPE_COUNTS: Record<string, number> = {
   command: 5,
   link: 6,
 };
+
+const EXPECTED_FAVORITE_ITEMS = [
+  "Reusable Custom Hooks (useDebounce + useLocalStorage)",
+  "Senior Code Review",
+  "Tailwind CSS Documentation",
+];
 
 async function checkDemoUser(): Promise<string> {
   const user = await prisma.user.findUnique({
@@ -55,6 +65,7 @@ async function checkDemoSeed(userId: string): Promise<void> {
     select: {
       name: true,
       description: true,
+      isFavorite: true,
       items: {
         select: {
           item: {
@@ -64,6 +75,7 @@ async function checkDemoSeed(userId: string): Promise<void> {
               content: true,
               url: true,
               language: true,
+              isFavorite: true,
               itemType: { select: { name: true } },
             },
           },
@@ -80,6 +92,7 @@ async function checkDemoSeed(userId: string): Promise<void> {
   }
 
   const typeCounts: Record<string, number> = {};
+  const favoriteItems: string[] = [];
   let totalItems = 0;
 
   for (const collection of collections) {
@@ -92,11 +105,21 @@ async function checkDemoSeed(userId: string): Promise<void> {
         `Expected ${expected.items} items in ${collection.name}, found ${collection.items.length}`,
       );
     }
+    if (collection.isFavorite !== expected.isFavorite) {
+      throw new Error(
+        `Expected isFavorite=${expected.isFavorite} for ${collection.name}, found ${collection.isFavorite}`,
+      );
+    }
 
-    console.log(`\n${collection.name} (${collection.items.length} items) — ${collection.description ?? ""}`);
+    console.log(
+      `\n${collection.isFavorite ? "★ " : ""}${collection.name} (${collection.items.length} items) — ${collection.description ?? ""}`,
+    );
     for (const { item } of collection.items) {
       typeCounts[item.itemType.name] = (typeCounts[item.itemType.name] ?? 0) + 1;
       totalItems += 1;
+      if (item.isFavorite) {
+        favoriteItems.push(item.title);
+      }
 
       if (item.contentType === "URL" && item.url === null) {
         throw new Error(`Link item missing url: ${item.title}`);
@@ -120,6 +143,18 @@ async function checkDemoSeed(userId: string): Promise<void> {
   );
   if (extra.length > 0) {
     throw new Error(`Unexpected item types in seed data: ${extra.join(", ")}`);
+  }
+
+  const missingFavorites = EXPECTED_FAVORITE_ITEMS.filter(
+    (title) => !favoriteItems.includes(title),
+  );
+  const unexpectedFavorites = favoriteItems.filter(
+    (title) => !EXPECTED_FAVORITE_ITEMS.includes(title),
+  );
+  if (missingFavorites.length > 0 || unexpectedFavorites.length > 0) {
+    throw new Error(
+      `Favorite items mismatch — missing: ${missingFavorites.join(", ") || "none"}, unexpected: ${unexpectedFavorites.join(", ") || "none"}`,
+    );
   }
 
   console.log(`\nseed data: ${collections.length} collections, ${totalItems} items`);

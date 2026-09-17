@@ -1,4 +1,4 @@
-import { ArrowUpRight, Code, Pin } from "lucide-react";
+import { ArrowUpRight, Code, Pin, Star } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
   getPinnedItems,
   type DashboardItemWithType,
 } from "@/lib/db/items";
+import { cn } from "@/lib/utils";
 
 function PinnedCard({ item }: { item: DashboardItemWithType }) {
   const itemType = item.itemType;
@@ -35,6 +36,14 @@ function PinnedCard({ item }: { item: DashboardItemWithType }) {
             </Badge>
           </span>
           <Pin className="size-5 fill-violet-400 text-violet-400" />
+          <Star
+            className={cn(
+              "size-5",
+              item.isFavorite
+                ? "fill-amber-400 text-amber-400"
+                : "text-muted-foreground",
+            )}
+          />
         </div>
         <CardTitle className="mt-4 text-[15px] leading-snug">
           {item.title}

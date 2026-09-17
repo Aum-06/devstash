@@ -9,16 +9,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { mockItemTypes } from "@/lib/mock-data";
-
-export interface DashboardItemType {
-  id: string;
-  name: string;
-  icon: string;
-  color: string;
-  isSystem: boolean;
-}
-
 export interface DashboardItem {
   id: string;
   title: string;
@@ -49,39 +39,6 @@ export const ITEM_TYPE_ICONS: Record<string, LucideIcon> = {
   Image,
   Link: LinkIcon,
 };
-
-const COLLECTION_COLORS = [
-  "#3b82f6",
-  "#8b5cf6",
-  "#f97316",
-  "#fde047",
-  "#6b7280",
-  "#ec4899",
-  "#10b981",
-];
-
-export function collectionColor(id: string): string {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  }
-  return COLLECTION_COLORS[hash % COLLECTION_COLORS.length];
-}
-
-export function getItemType(itemTypeId: string): DashboardItemType {
-  const found = (mockItemTypes as DashboardItemType[]).find(
-    (type) => type.id === itemTypeId,
-  );
-  return (
-    found ?? {
-      id: itemTypeId,
-      name: "snippet",
-      icon: "Code",
-      color: "#3b82f6",
-      isSystem: true,
-    }
-  );
-}
 
 export function typeLabel(name: string): string {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
