@@ -1,16 +1,12 @@
 import { Archive, Folder, Pin } from "lucide-react";
 
 import { Card, CardContent, CardDescription } from "@/components/ui/card";
-import { mockItems, mockItemTypeCounts } from "@/lib/mock-data";
 import { getCollectionStats } from "@/lib/db/collections";
+import { getItemStats } from "@/lib/db/items";
 
 export async function DashboardStats() {
-  const totalItems = Object.values(mockItemTypeCounts).reduce(
-    (sum, count) => sum + count,
-    0,
-  );
-  const { total: totalCollections, favorites } = await getCollectionStats();
-  const pinned = mockItems.filter((item) => item.isPinned).length;
+  const [{ total: totalItems, pinned }, { total: totalCollections, favorites }] =
+    await Promise.all([getItemStats(), getCollectionStats()]);
 
   const stats = [
     {

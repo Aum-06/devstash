@@ -9,25 +9,19 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { mockCollections, mockItems } from "@/lib/mock-data";
 import {
   ITEM_TYPE_ICONS,
-  getItemType,
   timeAgo,
   typeLabel,
-  type DashboardItem,
 } from "@/components/dashboard/dashboard-helpers";
+import {
+  getRecentItems,
+  type DashboardItemWithType,
+} from "@/lib/db/items";
 import { cn } from "@/lib/utils";
 
-function collectionNameForItem(index: number): string {
-  const collections = [...mockCollections].sort(
-    (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
-  );
-  return collections[index % collections.length]?.name ?? "Uncategorized";
-}
-
-function RecentCard({ item, index }: { item: DashboardItem; index: number }) {
-  const itemType = getItemType(item.itemTypeId);
+function RecentCard({ item }: { item: DashboardItemWithType }) {
+  const itemType = item.itemType;
   const Icon = ITEM_TYPE_ICONS[itemType.icon] ?? Code;
 
   return (
@@ -66,7 +60,9 @@ function RecentCard({ item, index }: { item: DashboardItem; index: number }) {
         )}
         <Separator className="my-4" />
         <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-          <span className="truncate">{collectionNameForItem(index)}</span>
+          <span className="truncate">
+            {item.collectionName ?? "Uncategorized"}
+          </span>
           <span className="shrink-0 pl-2">{timeAgo(item.updatedAt)}</span>
         </div>
       </CardContent>
@@ -74,10 +70,8 @@ function RecentCard({ item, index }: { item: DashboardItem; index: number }) {
   );
 }
 
-export function RecentItemsSection() {
-  const recentItems = [...(mockItems as DashboardItem[])]
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    .slice(0, 10);
+export async function RecentItemsSection() {
+  const recentItems = await getRecentItems(10);
 
   return (
     <section aria-label="Recent items">
@@ -111,8 +105,8 @@ export function RecentItemsSection() {
         </div>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {recentItems.map((item, index) => (
-          <RecentCard key={item.id} item={item} index={index} />
+        {recentItems.map((item) => (
+          <RecentCard key={item.id} item={item} />
         ))}
       </div>
     </section>

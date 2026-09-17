@@ -32,6 +32,7 @@ interface SeedItem {
   content: string | null;
   url: string | null;
   language: string | null;
+  isPinned?: boolean;
 }
 
 const seedCollections: SeedCollection[] = [
@@ -55,6 +56,7 @@ const seedItems: SeedItem[] = [
     contentType: ContentType.TEXT,
     language: "TypeScript",
     url: null,
+    isPinned: true,
     content: `import { useEffect, useState } from "react";
 
 export function useDebounce<T>(value: T, delayMs = 300): T {
@@ -170,6 +172,7 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
     contentType: ContentType.TEXT,
     language: null,
     url: null,
+    isPinned: true,
     content: `You are a senior staff engineer reviewing a pull request. Be direct and specific.
 
 Context: [paste language, framework, and what the change is supposed to do]
@@ -402,6 +405,7 @@ npm audit`,
     contentType: ContentType.URL,
     content: null,
     language: null,
+    isPinned: true,
     url: "https://tailwindcss.com/docs",
   },
   {
@@ -561,6 +565,7 @@ async function ensureItems(
       content: item.content,
       url: item.url,
       language: item.language,
+      isPinned: item.isPinned ?? false,
       userId,
       itemTypeId,
     };
