@@ -4,16 +4,26 @@ import { useCallback, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 import { AppSidebar } from "@/components/dashboard/AppSidebar";
+import type { SidebarCollection } from "@/lib/db/collections";
+import type { SidebarItemType } from "@/lib/db/item-types";
 import { TopBar } from "@/components/dashboard/TopBar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-interface DashboardShellProps {
-  children: ReactNode;
+export interface SidebarData {
+  totalItems: number;
+  itemTypes: SidebarItemType[];
+  favoriteCollections: SidebarCollection[];
+  recentCollections: SidebarCollection[];
 }
 
-export function DashboardShell({ children }: DashboardShellProps) {
+interface DashboardShellProps {
+  children: ReactNode;
+  sidebarData: SidebarData;
+}
+
+export function DashboardShell({ children, sidebarData }: DashboardShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -39,7 +49,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
         )}
       >
         <div className="sticky top-0 flex h-screen flex-col">
-          <AppSidebar collapsed={collapsed} />
+          <AppSidebar collapsed={collapsed} {...sidebarData} />
         </div>
       </aside>
 
@@ -53,6 +63,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
           <SheetTitle className="sr-only">Sidebar</SheetTitle>
           <AppSidebar
             onNavigate={closeMobileSidebar}
+            {...sidebarData}
             headerAction={
               <Button
                 type="button"

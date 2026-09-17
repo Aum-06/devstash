@@ -1,4 +1,4 @@
-import { ChevronDown, Code, Pin, Tag } from "lucide-react";
+import { ChevronDown, Code, Pin, Star, Tag } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,14 @@ function RecentCard({ item }: { item: DashboardItemWithType }) {
               "size-5",
               item.isPinned
                 ? "fill-violet-400 text-violet-400"
+                : "text-muted-foreground",
+            )}
+          />
+          <Star
+            className={cn(
+              "size-5",
+              item.isFavorite
+                ? "fill-amber-400 text-amber-400"
                 : "text-muted-foreground",
             )}
           />

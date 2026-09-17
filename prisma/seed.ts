@@ -21,6 +21,7 @@ type SeedItemTypeName = "snippet" | "prompt" | "command" | "link";
 interface SeedCollection {
   name: string;
   description: string;
+  isFavorite?: boolean;
 }
 
 interface SeedItem {
@@ -33,15 +34,21 @@ interface SeedItem {
   url: string | null;
   language: string | null;
   isPinned?: boolean;
+  isFavorite?: boolean;
 }
 
 const seedCollections: SeedCollection[] = [
-  { name: "React Patterns", description: "Reusable React patterns and hooks" },
+  {
+    name: "React Patterns",
+    description: "Reusable React patterns and hooks",
+    isFavorite: true,
+  },
   { name: "AI Workflows", description: "AI prompts and workflow automations" },
   { name: "DevOps", description: "Infrastructure and deployment resources" },
   {
     name: "Terminal Commands",
     description: "Useful shell commands for everyday development",
+    isFavorite: true,
   },
   { name: "Design Resources", description: "UI/UX resources and references" },
 ];
@@ -57,6 +64,7 @@ const seedItems: SeedItem[] = [
     language: "TypeScript",
     url: null,
     isPinned: true,
+    isFavorite: true,
     content: `import { useEffect, useState } from "react";
 
 export function useDebounce<T>(value: T, delayMs = 300): T {
@@ -173,6 +181,7 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
     language: null,
     url: null,
     isPinned: true,
+    isFavorite: true,
     content: `You are a senior staff engineer reviewing a pull request. Be direct and specific.
 
 Context: [paste language, framework, and what the change is supposed to do]
@@ -406,6 +415,7 @@ npm audit`,
     content: null,
     language: null,
     isPinned: true,
+    isFavorite: true,
     url: "https://tailwindcss.com/docs",
   },
   {
@@ -522,7 +532,11 @@ async function ensureCollections(userId: string): Promise<Map<string, string>> {
 
     if (existing === null) {
       const created = await prisma.collection.create({
-        data: { ...collection, userId },
+        data: {
+          ...collection,
+          isFavorite: collection.isFavorite ?? false,
+          userId,
+        },
         select: { id: true },
       });
       console.log(`  + ${collection.name}`);
@@ -530,7 +544,10 @@ async function ensureCollections(userId: string): Promise<Map<string, string>> {
     } else {
       await prisma.collection.update({
         where: { id: existing.id },
-        data: { description: collection.description },
+        data: {
+          description: collection.description,
+          isFavorite: collection.isFavorite ?? false,
+        },
       });
       console.log(`  = ${collection.name} (exists)`);
       ids.set(collection.name, existing.id);
@@ -566,6 +583,7 @@ async function ensureItems(
       url: item.url,
       language: item.language,
       isPinned: item.isPinned ?? false,
+      isFavorite: item.isFavorite ?? false,
       userId,
       itemTypeId,
     };
