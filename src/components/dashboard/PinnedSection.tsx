@@ -3,24 +3,18 @@ import { ArrowUpRight, Code, Pin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
-import { mockCollections, mockItems } from "@/lib/mock-data";
 import {
   ITEM_TYPE_ICONS,
-  getItemType,
   timeAgo,
   typeLabel,
-  type DashboardItem,
 } from "@/components/dashboard/dashboard-helpers";
+import {
+  getPinnedItems,
+  type DashboardItemWithType,
+} from "@/lib/db/items";
 
-function collectionNameForItem(item: DashboardItem, index: number): string {
-  const collections = [...mockCollections].sort(
-    (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
-  );
-  return collections[index % collections.length]?.name ?? "Uncategorized";
-}
-
-function PinnedCard({ item, index }: { item: DashboardItem; index: number }) {
-  const itemType = getItemType(item.itemTypeId);
+function PinnedCard({ item }: { item: DashboardItemWithType }) {
+  const itemType = item.itemType;
   const Icon = ITEM_TYPE_ICONS[itemType.icon] ?? Code;
 
   return (
@@ -47,7 +41,7 @@ function PinnedCard({ item, index }: { item: DashboardItem; index: number }) {
         </CardTitle>
         <div className="mt-4 flex items-center justify-between text-[13px] text-muted-foreground">
           <span className="truncate">
-            {collectionNameForItem(item, index)}
+            {item.collectionName ?? "Uncategorized"}
           </span>
           <span className="shrink-0 pl-2">{timeAgo(item.updatedAt)}</span>
         </div>
@@ -56,10 +50,12 @@ function PinnedCard({ item, index }: { item: DashboardItem; index: number }) {
   );
 }
 
-export function PinnedSection() {
-  const pinnedItems = (mockItems as DashboardItem[]).filter(
-    (item) => item.isPinned,
-  );
+export async function PinnedSection() {
+  const pinnedItems = await getPinnedItems(6);
+
+  if (pinnedItems.length === 0) {
+    return null;
+  }
 
   return (
     <section aria-label="Pinned items">
@@ -76,8 +72,8 @@ export function PinnedSection() {
         </Button>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {pinnedItems.map((item, index) => (
-          <PinnedCard key={item.id} item={item} index={index} />
+        {pinnedItems.map((item) => (
+          <PinnedCard key={item.id} item={item} />
         ))}
       </div>
     </section>
