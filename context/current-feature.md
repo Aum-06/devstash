@@ -1,6 +1,25 @@
 # Current Feature
 
-<!-- No active feature — add the next one here -->
+## Dashboard Greeting Fix
+
+## Status
+
+Completed
+
+## Goals
+
+- Replace hardcoded `Good morning, Aum.` in `DashboardHeader` with time-aware greeting (morning/afternoon/evening by local time)
+- Use demo user's first name from DB (`demo@devstash.io`), no hardcoded name
+- Hydration-safe: compute time-of-day on client after mount
+
+## Notes
+
+- No auth yet, so demo user is the name source; wire to session user when NextAuth lands
+- `TopBar` `mockUser` avatar still placeholder — out of scope
+
+## History
+
+- 2026-09-17 — Dashboard Greeting Fix (Completed on `fix/dashboard-greeting`, uncommitted): replaced hardcoded `Good morning, Aum.` with time-aware greeting (morning/afternoon/evening from viewer local time, `suppressHydrationWarning` for server/client hour skew) + demo user's first name from DB via new `src/lib/db/user.ts` (`getDemoUserFirstName()`), `dashboard/page.tsx` fetches name server-side and passes `userName` prop. Verified `lint + tsc + build` clean.
 
 ## Status
 
