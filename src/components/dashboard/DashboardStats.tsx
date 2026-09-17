@@ -5,14 +5,16 @@ import { getCollectionStats } from "@/lib/db/collections";
 import { getItemStats } from "@/lib/db/items";
 
 export async function DashboardStats() {
-  const [{ total: totalItems, pinned }, { total: totalCollections, favorites }] =
-    await Promise.all([getItemStats(), getCollectionStats()]);
+  const [
+    { total: totalItems, pinned, addedThisMonth },
+    { total: totalCollections, favorites },
+  ] = await Promise.all([getItemStats(), getCollectionStats()]);
 
   const stats = [
     {
       label: "Total items",
       value: totalItems,
-      sub: "+6 this month",
+      sub: `+${addedThisMonth} this month`,
       Icon: Archive,
     },
     {

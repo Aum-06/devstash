@@ -22,6 +22,7 @@ export interface DashboardItemWithType {
 export interface ItemStats {
   total: number;
   pinned: number;
+  addedThisMonth: number;
 }
 
 const itemWithRelations = {
@@ -90,9 +91,12 @@ export async function getRecentItems(
 }
 
 export async function getItemStats(): Promise<ItemStats> {
-  const [total, pinned] = await Promise.all([
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const [total, pinned, addedThisMonth] = await Promise.all([
     prisma.item.count(),
     prisma.item.count({ where: { isPinned: true } }),
+    prisma.item.count({ where: { createdAt: { gte: startOfMonth } } }),
   ]);
-  return { total, pinned };
+  return { total, pinned, addedThisMonth };
 }
