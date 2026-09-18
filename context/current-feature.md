@@ -1,41 +1,23 @@
-# Current Feature
-
-## Dashboard Greeting Fix
+# Current Feature: Add Pro badge to Sidebar
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
-- Replace hardcoded `Good morning, Aum.` in `DashboardHeader` with time-aware greeting (morning/afternoon/evening by local time)
-- Use demo user's first name from DB (`demo@devstash.io`), no hardcoded name
-- Hydration-safe: compute time-of-day on client after mount
+- Add PRO badge to Files type in the sidebar
+- Add PRO badge to Images type in the sidebar
+- Use shadcn UI badge component
+- Make badge clean and subtle
+- Make PRO text all uppercase
 
 ## Notes
 
-- No auth yet, so demo user is the name source; wire to session user when NextAuth lands
-- `TopBar` `mockUser` avatar still placeholder — out of scope
+- Source spec: `context/features/add-pro-badge-sidebar.md`
+- Overview: Add a pro badge to the files and the images type in the sidebar
 
 ## History
-
-- 2026-09-17 — Dashboard Greeting Fix (Completed on `fix/dashboard-greeting`, uncommitted): replaced hardcoded `Good morning, Aum.` with time-aware greeting (morning/afternoon/evening from viewer local time, `suppressHydrationWarning` for server/client hour skew) + demo user's first name from DB via new `src/lib/db/user.ts` (`getDemoUserFirstName()`), `dashboard/page.tsx` fetches name server-side and passes `userName` prop. Verified `lint + tsc + build` clean.
-
-## Status
-
-Completed
-
-## Goals
-
-<!-- Goals and requirements -->
-
-## Notes
-
-<!-- Any extra notes -->
-
-## History
-
-<!-- Keep this updated. Earliest to latest -->
 
 - 2026-09-14 — Initial Next.js setup (Completed): scaffolded via Create Next App (Next.js 16.3.5, React 19.2.8, TypeScript, Tailwind CSS v4, ESLint), added DevStash context docs (`project-overview.md`, `coding-standards.md`, `ai-interaction.md`), cleaned default scaffold (`src/app/page.tsx` → minimal `DevStash` placeholder, trimmed `layout.tsx`/`globals.css`, removed default public SVGs). Commits `9457a1d` + `8064d60` on `main`, pushed to `origin/main`.
 - 2026-09-14 — Dashboard UI Phase 1 (Completed, uncommitted on `feature/dashboard-phase-1`): shadcn/ui init (Tailwind v4 theme in `globals.css`, `components.json`, `lib/utils.ts`, `ui/button.tsx` + `ui/input.tsx`), `/dashboard` route with TopBar (search + New item, display-only) and sidebar/main placeholders, dark mode default, fixed `LayoutProps<"/">` → `ReactNode` in root layout, added `suppressHydrationWarning` to `<body>` for extension-injected attribute mismatch.
@@ -48,3 +30,4 @@ Completed
 - 2026-09-17 — Dashboard Collections (Completed on `feature/dashboard-collections`): dashboard collections now DB-backed per `dashboard-collections-spec.md` — new `src/lib/db/collections.ts` (`getRecentCollections(6)` with item counts, distinct types ranked by frequency, dominant type color; `getCollectionStats()` total/favorites), `CollectionsSection` is an async server component fetching via Prisma (card border + dot use dominant type color, real type icons/labels, design unchanged), `DashboardStats` collections card uses real DB total/favorites (items/pinned still mock — out of scope), `dashboard/page.tsx` set to `force-dynamic`. Also added shared hover lift (`-translate-y-0.5` + `shadow-xl`, 200ms) to all dashboard cards (collections, pinned, recent, stats). Sidebar/pinned/recent sections still on mock data. Verified `lint + tsc + build` clean, `db:test` passes.
 - 2026-09-17 — Dashboard Items (Completed on `feature/dashboard-items`): dashboard pinned + recent items now DB-backed per `dashboard-items-spec.md` — new `src/lib/db/items.ts` (`getPinnedItems(6)`, `getRecentItems(10)`, `getItemStats()` with `itemType` + first collection name), `PinnedSection`/`RecentItemsSection` are async server components fetching via Prisma (card icon/border from item type, type tags + descriptions + footers unchanged, `PinnedSection` returns `null` when empty), `DashboardStats` uses real item totals/pinned. Seed pins 3 demo items (snippet/prompt/link) via idempotent `isPinned` flag. Sidebar/`TopBar` still on mock data — out of scope. Verified `lint + tsc + build` clean, `db:test` passes.
 - 2026-09-17 — Stats & Sidebar (Completed on `feature/stats-sidebar`): sidebar now DB-backed per `stats-sidebar-spec.md` — new `src/lib/db/item-types.ts` (`getSidebarItemTypes()` with per-type counts, canonical seed order), `getSidebarCollections()` in `collections.ts` (favorites + recents with item counts + dominant type color, shared rank helper), async `dashboard/layout.tsx` fetches sidebar data once and passes `SidebarData` through `DashboardShell` to prop-driven `AppSidebar` (system types with icons/counts → `/items/TYPEs`, favorites with amber stars, recents with dominant-color dots, "View all collections" → `/collections`, empty groups skipped, collapsed/mobile-drawer behavior unchanged). Pinned section removed from sidebar per user (declutter — pinned items still in main-area `PinnedSection`). Item cards show favorite state: amber filled star on `PinnedSection`/`RecentItemsSection` when `isFavorite`, muted otherwise. Seed marks 2 favorite collections (`React Patterns`, `Terminal Commands`) + 3 favorite items idempotently; `db:test` asserts favorite flags/titles. Mock-data imports removed from sidebar + `dashboard-helpers.ts` (`TopBar` `mockUser` untouched — out of scope). `DashboardStats` was already DB-backed — reused as-is. Verified `lint + tsc + build` clean, `db:test` passes, live production smoke test 200 with 10 amber stars rendered and no `/items/pinned` sidebar link.
+- 2026-09-17 — Dashboard Greeting Fix (Completed on `fix/dashboard-greeting`, uncommitted): replaced hardcoded `Good morning, Aum.` with time-aware greeting (morning/afternoon/evening from viewer local time, `suppressHydrationWarning` for server/client hour skew) + demo user's first name from DB via new `src/lib/db/user.ts` (`getDemoUserFirstName()`), `dashboard/page.tsx` fetches name server-side and passes `userName` prop. Verified `lint + tsc + build` clean.

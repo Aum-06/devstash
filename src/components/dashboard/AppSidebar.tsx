@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { ITEM_TYPE_ICONS } from "@/components/dashboard/dashboard-helpers";
+import { Badge } from "@/components/ui/badge";
 import type { SidebarCollection } from "@/lib/db/collections";
 import type { SidebarItemType } from "@/lib/db/item-types";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,8 @@ function pluralLabel(name: string): string {
 
 const SECTION_ICON_BUTTON_CLASS =
   "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-accent-foreground";
+
+const PRO_BADGE_ITEM_TYPES = new Set(["file", "image"]);
 
 function SectionChevron({ expanded }: { expanded: boolean }) {
   return (
@@ -134,6 +137,14 @@ export function AppSidebar({
                 {!collapsed && (
                   <>
                     <span className="flex-1">{pluralLabel(type.name)}</span>
+                    {PRO_BADGE_ITEM_TYPES.has(type.name) && (
+                      <Badge
+                        variant="secondary"
+                        className="px-1.5 text-[10px] font-semibold tracking-wider"
+                      >
+                        PRO
+                      </Badge>
+                    )}
                     <span className="text-xs text-muted-foreground">
                       {type.itemCount}
                     </span>
