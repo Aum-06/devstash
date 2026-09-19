@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { AppSidebar } from "@/components/dashboard/AppSidebar";
 import type { SidebarCollection } from "@/lib/db/collections";
 import type { SidebarItemType } from "@/lib/db/item-types";
+import type { TopBarUser } from "@/types/user";
 import { TopBar } from "@/components/dashboard/TopBar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -18,11 +19,6 @@ export interface SidebarData {
   itemTypes: SidebarItemType[];
   favoriteCollections: SidebarCollection[];
   recentCollections: SidebarCollection[];
-}
-
-interface TopBarUser {
-  name: string | null;
-  email: string;
 }
 
 interface DashboardShellProps {

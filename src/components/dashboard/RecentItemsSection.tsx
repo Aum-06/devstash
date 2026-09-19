@@ -1,17 +1,25 @@
+import Link from "next/link";
 import { ChevronDown, Code, Pin, Star, Tag } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { ITEM_TYPE_ICONS, formatTypeLabel, timeAgo } from "@/components/dashboard/dashboard-helpers";
+import {
+  FAVORITE_STAR_GOLD,
+  ITEM_TYPE_ICONS,
+  formatTypeLabel,
+  timeAgo,
+  typeHref,
+  type ItemIconName,
+} from "@/components/dashboard/dashboard-helpers";
 import { getRecentItems, type DashboardItemWithType } from "@/lib/db/items";
 import { sanitizeColor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 function RecentCard({ item }: { item: DashboardItemWithType }) {
   const itemType = item.itemType;
-  const Icon = ITEM_TYPE_ICONS[itemType.icon] ?? Code;
+  const Icon = ITEM_TYPE_ICONS[itemType.icon as ItemIconName] ?? Code;
   const safeColor = sanitizeColor(itemType.color);
 
   return (
@@ -39,12 +47,21 @@ function RecentCard({ item }: { item: DashboardItemWithType }) {
             <span className="sr-only">{item.isPinned ? "Pinned" : "Not pinned"}</span>
             <Star
               aria-hidden="true"
-              className={cn("size-5", item.isFavorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground")}
+              fill={item.isFavorite ? FAVORITE_STAR_GOLD : "none"}
+              stroke={item.isFavorite ? FAVORITE_STAR_GOLD : undefined}
+              className={cn("size-5", !item.isFavorite && "text-muted-foreground")}
             />
             <span className="sr-only">{item.isFavorite ? "Favorite" : "Not favorite"}</span>
           </span>
         </div>
-        <CardTitle className="mt-4 text-[15px] leading-snug">{item.title}</CardTitle>
+        <CardTitle className="mt-4 text-[15px] leading-snug">
+          <Link
+            href={typeHref(itemType.name)}
+            className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {item.title}
+          </Link>
+        </CardTitle>
         {item.description && <CardDescription className="mt-2 line-clamp-3 leading-relaxed">{item.description}</CardDescription>}
         <Separator className="my-4" />
         <div className="flex items-center justify-between text-[13px] text-muted-foreground">
@@ -68,7 +85,15 @@ export async function RecentItemsSection() {
             <p className="mt-0.5 text-sm text-muted-foreground">Your latest saved knowledge</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="sm" className="rounded-xl" disabled aria-disabled="true" title="Coming soon">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-xl"
+              disabled
+              title="Coming soon"
+              aria-label="Filter by collection (coming soon)"
+            >
               All collections
               <ChevronDown aria-hidden="true" />
             </Button>
@@ -76,11 +101,10 @@ export async function RecentItemsSection() {
               type="button"
               variant="outline"
               size="icon"
-              aria-label="Filter by tags"
+              aria-label="Filter by tags (coming soon)"
               title="Coming soon"
               className="rounded-xl"
               disabled
-              aria-disabled="true"
             >
               <Tag aria-hidden="true" />
             </Button>
@@ -105,7 +129,15 @@ export async function RecentItemsSection() {
           <p className="mt-0.5 text-sm text-muted-foreground">Your latest saved knowledge</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" className="rounded-xl" disabled aria-disabled="true" title="Coming soon">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-xl"
+            disabled
+            title="Coming soon"
+            aria-label="Filter by collection (coming soon)"
+          >
             All collections
             <ChevronDown aria-hidden="true" />
           </Button>
@@ -113,11 +145,10 @@ export async function RecentItemsSection() {
             type="button"
             variant="outline"
             size="icon"
-            aria-label="Filter by tags"
+            aria-label="Filter by tags (coming soon)"
             title="Coming soon"
             className="rounded-xl"
             disabled
-            aria-disabled="true"
           >
             <Tag aria-hidden="true" />
           </Button>

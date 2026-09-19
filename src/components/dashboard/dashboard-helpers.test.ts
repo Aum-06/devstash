@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { formatTypeLabel, pluralLabel, timeAgo, typeLabel } from "./dashboard-helpers";
+import {
+  formatTypeLabel,
+  getItemTypeIcon,
+  timeAgo,
+  typeHref,
+} from "./dashboard-helpers";
 
 describe("formatTypeLabel", () => {
   it("capitalizes single type", () => {
@@ -16,15 +21,17 @@ describe("formatTypeLabel", () => {
   });
 });
 
-describe("typeLabel (deprecated alias)", () => {
-  it("delegates to formatTypeLabel", () => {
-    expect(typeLabel("prompt")).toBe("Prompt");
+describe("typeHref", () => {
+  it("builds plural type route", () => {
+    expect(typeHref("snippet")).toBe("/items/snippets");
+    expect(typeHref("Command")).toBe("/items/commands");
   });
 });
 
-describe("pluralLabel (legacy)", () => {
-  it("delegates to formatTypeLabel plural", () => {
-    expect(pluralLabel("note")).toBe("Notes");
+describe("getItemTypeIcon", () => {
+  it("returns mapped icon and falls back for unknown", () => {
+    expect(getItemTypeIcon("Code")).toBeDefined();
+    expect(getItemTypeIcon("Nope")).toBe(getItemTypeIcon("Code"));
   });
 });
 

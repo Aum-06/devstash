@@ -20,10 +20,9 @@ export function SidebarSectionHeader({ title, collapsed, expanded, onToggle }: S
       </p>
       <button
         type="button"
-        aria-label={`New ${title.toLowerCase().slice(0, -1)}`}
+        aria-label={`New ${title.toLowerCase().slice(0, -1)} (coming soon)`}
         title="Coming soon"
         disabled
-        aria-disabled="true"
         className={SECTION_ICON_BUTTON_CLASS}
       >
         <Plus aria-hidden="true" className="size-4" />

@@ -35,7 +35,13 @@ export function DashboardHeader({ userName }: DashboardHeaderProps) {
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">Your developer knowledge, right where you left it.</p>
       </div>
-      <Button type="button" className="rounded-xl" disabled aria-disabled="true" title="Coming soon">
+      <Button
+        type="button"
+        className="rounded-xl"
+        disabled
+        title="Coming soon"
+        aria-label="New item (coming soon)"
+      >
         <Plus aria-hidden="true" />
         New item
         <ChevronDown aria-hidden="true" />

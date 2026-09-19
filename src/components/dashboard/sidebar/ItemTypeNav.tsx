@@ -4,21 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Code } from "lucide-react";
 
-import { formatTypeLabel } from "@/components/dashboard/dashboard-helpers";
+import {
+  ITEM_TYPE_ICONS,
+  formatTypeLabel,
+  typeHref,
+  type ItemIconName,
+} from "@/components/dashboard/dashboard-helpers";
 import { Badge } from "@/components/ui/badge";
 import type { SidebarItemType } from "@/lib/db/item-types";
 import { PRO_BADGE_ITEM_TYPES, sanitizeColor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { ITEM_TYPE_ICONS } from "@/components/dashboard/dashboard-helpers";
-
-function typeHref(name: string): string {
-  // Centralized pluralization — uses lowercased name + s with irregular map fallback.
-  // Store `slug` on ItemType in DB when custom/irregular plurals are needed.
-  const slug = name.toLowerCase();
-  const irregular: Record<string, string> = {};
-  if (irregular[slug]) return `/items/${irregular[slug]}`;
-  return `/items/${slug}s`;
-}
 
 interface ItemTypeNavProps {
   collapsed: boolean;
@@ -57,7 +52,7 @@ export function ItemTypeNav({ collapsed, totalItems, itemTypes, onNavigate }: It
         </Link>
 
         {itemTypes.map((type) => {
-          const Icon = ITEM_TYPE_ICONS[type.icon] ?? Code;
+          const Icon = ITEM_TYPE_ICONS[type.icon as ItemIconName] ?? Code;
           const href = typeHref(type.name);
           const safeColor = sanitizeColor(type.color);
           return (

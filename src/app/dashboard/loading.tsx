@@ -1,3 +1,4 @@
+import { SectionSkeleton } from "@/components/dashboard/SectionSkeleton";
 import { Card, CardContent } from "@/components/ui/card";
 
 function Skeleton({ className }: { className?: string }) {
@@ -27,13 +28,7 @@ export default function DashboardLoading() {
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 3 }).map((_, i) => (
-          <Card key={i} className="rounded-2xl py-5">
-            <CardContent className="px-5 space-y-3">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-5 w-full" />
-              <Skeleton className="h-3 w-24" />
-            </CardContent>
-          </Card>
+          <SectionSkeleton key={i} />
         ))}
       </div>
     </div>

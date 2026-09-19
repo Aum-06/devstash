@@ -9,7 +9,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export const ITEM_TYPE_ICONS: Record<string, LucideIcon> = {
+import { TIME_THRESHOLDS } from "@/lib/constants";
+
+const ITEM_TYPE_ICON_MAP = {
   Code,
   Sparkles,
   Terminal,
@@ -17,57 +19,83 @@ export const ITEM_TYPE_ICONS: Record<string, LucideIcon> = {
   File,
   Image,
   Link: LinkIcon,
-};
+} as const;
+
+export type ItemIconName = keyof typeof ITEM_TYPE_ICON_MAP;
+
+export const ITEM_TYPE_ICONS: Record<ItemIconName, LucideIcon> =
+  ITEM_TYPE_ICON_MAP;
+
+/**
+ * Gold for favorite stars (Tailwind amber-400). Used as a direct SVG
+ * fill/stroke value so the color never depends on stylesheet generation.
+ */
+export const FAVORITE_STAR_GOLD = "#fbbf24" as const;
+
+export function getItemTypeIcon(icon: string): LucideIcon {
+  return (
+    (ITEM_TYPE_ICON_MAP as Record<string, LucideIcon | undefined>)[icon] ??
+    Code
+  );
+}
 
 /**
  * Format an item-type name as a human label.
- * Replaces the duplicated `pluralLabel` (AppSidebar) + `typeLabel` (here).
  */
 export function formatTypeLabel(name: string, options?: { plural?: boolean }): string {
   const base = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
   if (!options?.plural) return base;
-  // Irregular plurals map — extend when custom types require it.
-  const irregular: Record<string, string> = {};
-  if (irregular[name]) return irregular[name];
   return `${base}s`;
 }
 
-/** @deprecated Use formatTypeLabel(name) instead. */
-export function typeLabel(name: string): string {
-  return formatTypeLabel(name);
+/**
+ * Centralized item-type route. Custom/irregular plurals need a `slug`
+ * column on ItemType — until then, lowercase + `s`.
+ */
+export function typeHref(name: string): string {
+  return `/items/${name.toLowerCase()}s`;
 }
 
-/** Legacy helper kept for AppSidebar call sites — delegates to formatTypeLabel. */
-export function pluralLabel(name: string): string {
-  return formatTypeLabel(name, { plural: true });
-}
+const rtfCache = new Map<string, Intl.RelativeTimeFormat>();
 
-const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "narrow" });
+function getRtf(locale: string): Intl.RelativeTimeFormat {
+  const cached = rtfCache.get(locale);
+  if (cached) return cached;
+  const rtf = new Intl.RelativeTimeFormat(locale, {
+    numeric: "auto",
+    style: "narrow",
+  });
+  rtfCache.set(locale, rtf);
+  return rtf;
+}
 
 /**
  * Human-readable relative time using Intl.RelativeTimeFormat.
  * Covers: seconds -> Just now, minutes, hours, days (Yesterday), weeks, months, years.
  */
-export function timeAgo(date: Date): string {
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (seconds < 60) return "Just now";
+export function timeAgo(date: Date, locale = "en"): string {
+  const rtf = getRtf(locale);
+  const seconds = Math.floor(
+    (Date.now() - date.getTime()) / TIME_THRESHOLDS.secondMs,
+  );
+  if (seconds < TIME_THRESHOLDS.minuteSec) return "Just now";
 
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return rtf.format(-minutes, "minute");
+  const minutes = Math.floor(seconds / TIME_THRESHOLDS.minuteSec);
+  if (minutes < TIME_THRESHOLDS.hourMin) return rtf.format(-minutes, "minute");
 
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return rtf.format(-hours, "hour");
+  const hours = Math.floor(minutes / TIME_THRESHOLDS.hourMin);
+  if (hours < TIME_THRESHOLDS.dayHour) return rtf.format(-hours, "hour");
 
-  const days = Math.floor(hours / 24);
+  const days = Math.floor(hours / TIME_THRESHOLDS.dayHour);
   if (days === 1) return "Yesterday";
-  if (days < 7) return rtf.format(-days, "day");
+  if (days < TIME_THRESHOLDS.weekDay) return rtf.format(-days, "day");
 
-  const weeks = Math.floor(days / 7);
-  if (weeks < 5) return rtf.format(-weeks, "week");
+  const weeks = Math.floor(days / TIME_THRESHOLDS.weekDay);
+  if (weeks < TIME_THRESHOLDS.monthWeeks) return rtf.format(-weeks, "week");
 
-  const months = Math.floor(days / 30);
+  const months = Math.floor(days / TIME_THRESHOLDS.monthDay);
   if (months < 12) return rtf.format(-months, "month");
 
-  const years = Math.floor(days / 365);
+  const years = Math.floor(days / TIME_THRESHOLDS.yearDay);
   return rtf.format(-years, "year");
 }

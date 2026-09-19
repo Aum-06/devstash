@@ -7,6 +7,8 @@ describe("constants", () => {
     expect(DASHBOARD_LIMITS.recentItems).toBe(10);
     expect(DASHBOARD_LIMITS.recentCollections).toBe(6);
     expect(DASHBOARD_LIMITS.sidebarRecentCollections).toBe(4);
+    expect(DASHBOARD_LIMITS.sidebarFavoriteCollections).toBe(20);
+    expect(DASHBOARD_LIMITS.collectionTypeSample).toBe(200);
   });
 
   it("defines DEMO_USER_EMAIL", () => {
