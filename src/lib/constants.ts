@@ -7,6 +7,8 @@ export const DASHBOARD_LIMITS = {
   recentItems: 10,
   recentCollections: 6,
   sidebarRecentCollections: 4,
+  sidebarFavoriteCollections: 20,
+  collectionTypeSample: 200,
 } as const;
 
 export const UNKNOWN_TYPE_SORT_ORDER = 99 as const;
@@ -57,13 +59,14 @@ export function sanitizeColor(color: string | null | undefined): string | null {
   return null;
 }
 
-/** Time thresholds for legacy timeAgo — now replaced by Intl.RelativeTimeFormat, kept for reference. */
+/** Time thresholds for timeAgo — all values used, no dead constants. */
 export const TIME_THRESHOLDS = {
   secondMs: 1000,
   minuteSec: 60,
   hourMin: 60,
   dayHour: 24,
   weekDay: 7,
+  monthWeeks: 5,
   monthDay: 30,
   yearDay: 365,
 } as const;

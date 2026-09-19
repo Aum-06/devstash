@@ -6,25 +6,24 @@ import { PanelLeft, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-
-interface TopBarUser {
-  name: string | null;
-  email: string;
-}
+import { DEMO_USER_EMAIL } from "@/lib/constants";
+import type { TopBarUser } from "@/types/user";
 
 interface TopBarProps {
   onToggleSidebar?: () => void;
   user?: TopBarUser | null;
 }
 
-function initials(name: string): string {
-  return name
-    .split(" ")
+export function initials(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "";
+  // Handle emails: "jane.doe@x.io" -> "JD"; handles ".", "_", "-", "+" separators.
+  const local = trimmed.includes("@") ? trimmed.split("@")[0] ?? "" : trimmed;
+  const parts = local
+    .split(/[\s._\-+]+/)
     .map((part) => part.charAt(0))
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+    .filter(Boolean);
+  return parts.slice(0, 2).join("").toUpperCase();
 }
 
 export function TopBar({ onToggleSidebar, user }: TopBarProps) {
@@ -43,7 +42,7 @@ export function TopBar({ onToggleSidebar, user }: TopBarProps) {
   }, []);
 
   const displayName = user?.name ?? "Demo User";
-  const displayEmail = user?.email ?? "demo@devstash.io";
+  const displayEmail = user?.email ?? DEMO_USER_EMAIL;
   const fallback = initials(displayName) || displayEmail.charAt(0).toUpperCase() || "D";
 
   return (
@@ -76,23 +75,35 @@ export function TopBar({ onToggleSidebar, user }: TopBarProps) {
         </kbd>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        <Button type="button" aria-label="New item" title="Coming soon" disabled aria-disabled="true">
+        <Button
+          type="button"
+          aria-label="New item (coming soon)"
+          title="Coming soon"
+          disabled
+        >
           <Plus aria-hidden="true" />
           <span className="hidden sm:inline">New item</span>
         </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="Settings" title="Coming soon" disabled aria-disabled="true">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Settings (coming soon)"
+          title="Coming soon"
+          disabled
+        >
           <SlidersHorizontal aria-hidden="true" />
         </Button>
-        <button
-          type="button"
-          aria-label="Account"
+        <span
+          role="img"
+          aria-label={`Signed in as ${displayName} (${displayEmail})`}
           title={`${displayName} (${displayEmail})`}
-          className="rounded-full transition-opacity hover:opacity-80"
+          className="rounded-full"
         >
           <Avatar className="size-9">
             <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">{fallback}</AvatarFallback>
           </Avatar>
-        </button>
+        </span>
       </div>
     </header>
   );

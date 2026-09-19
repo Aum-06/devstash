@@ -1,9 +1,14 @@
+import Link from "next/link";
 import { ArrowUpRight, Code, FolderPlus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
-import { ITEM_TYPE_ICONS, formatTypeLabel } from "@/components/dashboard/dashboard-helpers";
+import {
+  ITEM_TYPE_ICONS,
+  formatTypeLabel,
+  type ItemIconName,
+} from "@/components/dashboard/dashboard-helpers";
 import { getRecentCollections, type DashboardCollectionWithTypes } from "@/lib/db/collections";
 import { sanitizeColor } from "@/lib/constants";
 
@@ -21,13 +26,20 @@ function CollectionCard({ collection }: { collection: DashboardCollectionWithTyp
             style={safeDominant ? { backgroundColor: safeDominant } : undefined}
             aria-hidden="true"
           />
-          <CardTitle className="min-w-0 flex-1 truncate text-base">{collection.name}</CardTitle>
+          <CardTitle className="min-w-0 flex-1 truncate text-base">
+            <Link
+              href={`/collections/${collection.id}`}
+              className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {collection.name}
+            </Link>
+          </CardTitle>
           <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </div>
         <CardDescription className="mt-1">{collection.itemCount} items</CardDescription>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
           {collection.types.map((type) => {
-            const Icon = ITEM_TYPE_ICONS[type.icon] ?? Code;
+            const Icon = ITEM_TYPE_ICONS[type.icon as ItemIconName] ?? Code;
             const safeColor = sanitizeColor(type.color);
             return (
               <span key={type.id} className="flex items-center gap-1.5">
@@ -59,7 +71,14 @@ export async function CollectionsSection() {
             <h2 className="text-lg font-semibold">Collections</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">Organize your best resources</p>
           </div>
-          <Button type="button" variant="ghost" size="sm" disabled aria-disabled="true" title="Coming soon">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled
+            title="Coming soon"
+            aria-label="New collection (coming soon)"
+          >
             <FolderPlus aria-hidden="true" />
             New collection
           </Button>
@@ -82,7 +101,14 @@ export async function CollectionsSection() {
           <h2 className="text-lg font-semibold">Collections</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">Organize your best resources</p>
         </div>
-        <Button type="button" variant="ghost" size="sm" disabled aria-disabled="true" title="Coming soon">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled
+          title="Coming soon"
+          aria-label="New collection (coming soon)"
+        >
           <FolderPlus aria-hidden="true" />
           New collection
         </Button>

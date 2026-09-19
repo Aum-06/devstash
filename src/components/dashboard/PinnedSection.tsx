@@ -1,16 +1,24 @@
+import Link from "next/link";
 import { ArrowUpRight, Code, Pin, Star } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
-import { ITEM_TYPE_ICONS, formatTypeLabel, timeAgo } from "@/components/dashboard/dashboard-helpers";
+import {
+  FAVORITE_STAR_GOLD,
+  ITEM_TYPE_ICONS,
+  formatTypeLabel,
+  timeAgo,
+  typeHref,
+  type ItemIconName,
+} from "@/components/dashboard/dashboard-helpers";
 import { getPinnedItems, type DashboardItemWithType } from "@/lib/db/items";
 import { sanitizeColor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 function PinnedCard({ item }: { item: DashboardItemWithType }) {
   const itemType = item.itemType;
-  const Icon = ITEM_TYPE_ICONS[itemType.icon] ?? Code;
+  const Icon = ITEM_TYPE_ICONS[itemType.icon as ItemIconName] ?? Code;
   const safeColor = sanitizeColor(itemType.color);
 
   return (
@@ -35,12 +43,21 @@ function PinnedCard({ item }: { item: DashboardItemWithType }) {
             <span className="sr-only">Pinned</span>
             <Star
               aria-hidden="true"
-              className={cn("size-5", item.isFavorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground")}
+              fill={item.isFavorite ? FAVORITE_STAR_GOLD : "none"}
+              stroke={item.isFavorite ? FAVORITE_STAR_GOLD : undefined}
+              className={cn("size-5", !item.isFavorite && "text-muted-foreground")}
             />
             <span className="sr-only">{item.isFavorite ? "Favorite" : "Not favorite"}</span>
           </span>
         </div>
-        <CardTitle className="mt-4 text-[15px] leading-snug">{item.title}</CardTitle>
+        <CardTitle className="mt-4 text-[15px] leading-snug">
+          <Link
+            href={typeHref(itemType.name)}
+            className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {item.title}
+          </Link>
+        </CardTitle>
         <div className="mt-4 flex items-center justify-between text-[13px] text-muted-foreground">
           <span className="truncate">{item.collectionName ?? "Uncategorized"}</span>
           <span className="shrink-0 pl-2">{timeAgo(item.updatedAt)}</span>
@@ -61,7 +78,7 @@ export async function PinnedSection() {
             <h2 className="text-lg font-semibold">Pinned items</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">Your most important references, always within reach</p>
           </div>
-          <Button type="button" variant="ghost" size="sm" disabled aria-disabled="true" title="Coming soon">
+          <Button type="button" variant="ghost" size="sm" disabled title="Coming soon" aria-label="View all pinned items (coming soon)">
             View all
             <ArrowUpRight aria-hidden="true" />
           </Button>
@@ -84,7 +101,7 @@ export async function PinnedSection() {
           <h2 className="text-lg font-semibold">Pinned items</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">Your most important references, always within reach</p>
         </div>
-        <Button type="button" variant="ghost" size="sm" disabled aria-disabled="true" title="Coming soon">
+        <Button type="button" variant="ghost" size="sm" disabled title="Coming soon" aria-label="View all pinned items (coming soon)">
           View all
           <ArrowUpRight aria-hidden="true" />
         </Button>

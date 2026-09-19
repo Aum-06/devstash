@@ -1,4 +1,4 @@
-# Current Feature: Code Quality Warnings & Suggestions Cleanup
+# Current Feature: Warnings and Suggestions Cleanup
 
 ## Status
 
@@ -6,34 +6,39 @@ In Progress
 
 ## Goals
 
-- Eliminate duplicate `getItemStats()` fetch — `dashboard/layout.tsx` + `DashboardStats.tsx` double `item.count`/`collection.count`; fetch once in layout or wrap helpers in React `cache()` and pass via props
-- Add dashboard loading/error boundaries — `loading.tsx` skeletons, `<Suspense fallback>` per section, `error.tsx` and `not-found.tsx` so `page.tsx:11` does not block/crash on slowest DB throw
-- Add error handling + logging to `src/lib/db/*` — `try/catch` + logger, define null-vs-throw contract (e.g. `getDemoUserFirstName` silent `null`)
-- Replace `TopBar` hardcoded `mockUser` with real DB/session user prop from `dashboard/layout.tsx`; remove/slim `src/lib/mock-data.ts` giant dead file (299 lines, only `mockUser` used)
-- Remove unused duplicate types in `src/components/dashboard/dashboard-helpers.ts` (`DashboardItem`/`DashboardCollection`), import canonical `DashboardItemWithType`/`DashboardCollectionWithTypes` from `lib/db/*`
-- Fix dead interactive UI — `New collection`/`New item`, `ChevronDown`, `View all`/`All collections`, `Filter by tags`/`Settings`, search `Input` have no handlers; wire Server Actions/dialogs or mark `disabled` + `aria-disabled` + `title="Coming soon"`
-- Fix `TopBar` search a11y — add `<label>`/`aria-label="Search your stash"`, controlled input, implement `⌘K` `cmdk` dialog + `useEffect` keybinding for the `⌘K` hint
-- Fix icon accessibility — add `aria-hidden="true"` to decorative Lucide icons and `sr-only` text for state conveyed only by color (`Pin`/`Star` filled amber/violet)
-- Fix greeting hydration mismatch — `DashboardHeader.tsx:21` `greetingForHour(new Date().getHours())` uses server UTC vs client local; compute from user timezone prop or client-only `useState`/`useEffect` with fallback (keep `suppressHydrationWarning` minimal)
-- Fix `toDashboardItem` lossy collection handling — `src/lib/db/items.ts:53-68` sorts `collections[].name` in JS to keep only `names[0]`; use `orderBy: { collection: { name: "asc" } } take: 1` in query or return `string[]` + count
-- Fix naive pluralization — `AppSidebar.tsx:124` `` `/items/${type.name}s` `` breaks for irregular/custom types; store `slug`/`pluralLabel` on `ItemType` or map with fallback
-- Harden `DashboardShell.tsx:31` responsive logic — guard `window.matchMedia` with `typeof window !== "undefined"`, extract `useMediaQuery("(min-width:1024px)")` hook, share breakpoint constant vs `lg:` class
-- Extract magic numbers to named constants — limits `6/10/4`, fallback `?? 99`, `bcrypt 12`, time thresholds `1000/60/24/7/5/30/12/365`, greeting `12/18` → `DASHBOARD_LIMITS`, `BCRYPT_ROUNDS`, `UNKNOWN_TYPE_SORT_ORDER`, `TIME_THRESHOLDS`, `GREETING_HOURS`
-- Add empty states — `CollectionsSection`, `RecentItemsSection`, `DashboardStats` render blank headers when DB empty (only `PinnedSection:65-67` handles it); render friendly CTA cards (`Create your first item/collection`)
-- Optimize DB queries — move JS counting/ranking (`rankTypesByFrequency`, `toDashboardItem`) DB-side via `_count`/`groupBy`, add keyset pagination (`skip`/`cursor`), add `@@index([isPinned, updatedAt])`, `@@index([isFavorite, updatedAt])`, `@@index([updatedAt])` to `schema.prisma`
-- Consolidate label/time helpers — merge `AppSidebar` `pluralLabel` + `dashboard-helpers` `typeLabel` into `formatTypeLabel(name, {plural})`, replace hand-rolled `timeAgo` thresholds with `Intl.RelativeTimeFormat`
-- Centralize constants + harden UI theming — dedupe `DEMO_USER_EMAIL` triplicated in `user.ts`/`seed.ts`/`test-db.ts` into `src/lib/constants.ts`/`env`; drive `PRO_BADGE_ITEM_TYPES`/`bg-violet-500`/`text-emerald-400`/`...66` alpha hack from DB/plan, validate `color` against allowlist before injecting into `style`, check contrast (e.g. `#fde047` on dark)
-- Decompose `AppSidebar.tsx` (289 lines) — split into `SidebarBrand`, `ItemTypeNav`, `CollectionNav`, `SidebarSection` for testability
-- Add per-page `metadata` + refine caching — define `metadata` exports, replace blanket `force-dynamic` on layout+page with `revalidate`/`stale-while-revalidate` where user-agnostic
-- Update `tsconfig.json:3` `target: ES2017` → `ES2022` for Next 16/React 19; verify `lucide-react` named imports still tree-shaken (no barrel `import *`) and run bundle analyzer
-- Add test harness — `vitest` unit for `timeAgo`/`rankTypesByFrequency`/`toDashboardItem` + `playwright` smoke for `/dashboard` 200 + empty states; keep `scripts/test-db.ts` manual check
+### Warnings (12)
+
+- Fix collection over-fetching in `getRecentCollections` / `getSidebarCollections` — use `_count` + grouped type query instead of full `include`.
+- Add `take` limit to sidebar favorites query in `getSidebarCollections`.
+- Replace silent `return []/0/null` in `lib/db/*` with `{ success, data, error }` pattern per coding standards (let `error.tsx` handle failures).
+- Replace `console.error/log` in server code with centralized logger (keep `console` only in `scripts/` + `prisma/seed.ts` if needed).
+- Remove deprecated `typeLabel` / `pluralLabel` wrappers and empty `irregular` maps; centralize `typeHref` in `dashboard-helpers.ts`.
+- Merge duplicate import in `ItemTypeNav.tsx` and tighten `ITEM_TYPE_ICONS` typing from `Record<string, LucideIcon>`.
+- Extract duplicated `TopBarUser` interface (`TopBar.tsx` + `DashboardShell.tsx`) to shared `src/types/`.
+- Use or delete unused `TIME_THRESHOLDS` and replace inline magic numbers in `timeAgo` (`60,24,7,30,365`).
+- Delete stray empty dirs `srccomponentsdashboardsidebar/` and `srchooks/` at repo root.
+- Replace hardcoded `"demo@devstash.io"` fallback in `TopBar.tsx:46` with `DEMO_USER_EMAIL`.
+- Make `PinnedCard` / `RecentCard` / `CollectionCard` keyboard-accessible via `<Link>` to detail routes.
+- Fix dead account avatar button in `TopBar.tsx:86-95` — wire dropdown or render as non-interactive element.
+
+### Suggestions (9, incl. new golden-star request)
+
+- Replace root placeholder `src/app/page.tsx` with redirect to `/dashboard` or landing CTA.
+- Extract shared `SectionSkeleton` (`dashboard/page.tsx` vs `dashboard/loading.tsx` duplication).
+- Clean up redundant `disabled + aria-disabled + title="Coming soon"` on dead buttons — keep `disabled` + descriptive `aria-label`.
+- Fix low-contrast `text-emerald-400` sub-text in `DashboardStats.tsx:45`.
+- Split 641-line `prisma/seed.ts` — move `seedItems`/`seedCollections` to `prisma/seed-data.ts`.
+- Harden `useMediaQuery` initial value to avoid desktop sidebar flash.
+- Make `timeAgo` locale-aware instead of hardcoded `"en"` module-scope `Intl.RelativeTimeFormat`.
+- Improve `initials()` fallback for emails / single-word names in `TopBar.tsx`.
+- Make star golden for favourites in sidebar — ensure favorite collections (and any favorite markers) use golden/amber filled star consistently (`fill-amber-400 text-amber-400`), verify in expanded + collapsed + mobile drawer states.
 
 ## Notes
 
-- Source: full codebase scan `src/app/*`, `src/components/dashboard/*`, `src/components/ui/*`, `src/lib/**/*`, `prisma/*`, `scripts/*`, config — 30 findings (6 Critical / 14 Warnings / 10 Suggestions). This feature covers all 14 Warnings + 10 Suggestions; Critical items deferred per user request.
-- Criticals deferred (implement later, do NOT include now): `prisma/seed.ts:7` weak `DEMO_USER_PASSWORD="12345678"`, `seed.ts:485-521` `ensureDemoUser()` overwriting password, `lib/db/*` missing auth/multitenant `where: {userId}` + session check, `lib/db/collections.ts:122-136` unbounded `favorites` + heavy `include` for counts, `AppSidebar.tsx:124,206,237,273` links to non-existent `/items/...` `/collections` routes (only `/` + `/dashboard` exist), `lib/prisma.ts:11` silent `DATABASE_URL ?? ""` fallback.
-- Constraints: preserve visuals/behavior unless fixing a11y/bug; dark theme, `AppSidebar` collapsed/mobile-drawer, `TopBar` avatar in top bar (not sidebar) remain as-is.
-- Verify with `npm run lint` + `npx tsc --noEmit` (no `typecheck` script) + `npm run build` clean (checks CSS ordering); `npm run db:test` stable; no new `any`, no `console.log` in `src/`, no `dangerouslySetInnerHTML`.
+- Source: full codebase scan 2026-09-19 (4 Critical, 12 Warnings, 8 Suggestions + 1 new golden-star suggestion).
+- Scope is warnings + suggestions only — Criticals (missing `userId` scoping, hardcoded seed password, `error.message` leak, no auth) explicitly out of scope, deferred as before.
+- Preserve existing patterns: server components fetch via Prisma, `cache()` on stats, `sanitizeColor` allowlist, shadcn/ui + Tailwind v4, disabled-with-`Coming soon` convention for dead UI.
+- Minimal changes, no new features beyond golden-star consistency.
 
 ## History
 
@@ -50,3 +55,4 @@ In Progress
 - 2026-09-17 — Stats & Sidebar (Completed on `feature/stats-sidebar`): sidebar now DB-backed per `stats-sidebar-spec.md` — new `src/lib/db/item-types.ts` (`getSidebarItemTypes()` with per-type counts, canonical seed order), `getSidebarCollections()` in `collections.ts` (favorites + recents with item counts + dominant type color, shared rank helper), async `dashboard/layout.tsx` fetches sidebar data once and passes `SidebarData` through `DashboardShell` to prop-driven `AppSidebar` (system types with icons/counts → `/items/TYPEs`, favorites with amber stars, recents with dominant-color dots, "View all collections" → `/collections`, empty groups skipped, collapsed/mobile-drawer behavior unchanged). Pinned section removed from sidebar per user (declutter — pinned items still in main-area `PinnedSection`). Item cards show favorite state: amber filled star on `PinnedSection`/`RecentItemsSection` when `isFavorite`, muted otherwise. Seed marks 2 favorite collections (`React Patterns`, `Terminal Commands`) + 3 favorite items idempotently; `db:test` asserts favorite flags/titles. Mock-data imports removed from sidebar + `dashboard-helpers.ts` (`TopBar` `mockUser` untouched — out of scope). `DashboardStats` was already DB-backed — reused as-is. Verified `lint + tsc + build` clean, `db:test` passes, live production smoke test 200 with 10 amber stars rendered and no `/items/pinned` sidebar link.
 - 2026-09-17 — Dashboard Greeting Fix (Completed on `fix/dashboard-greeting`, uncommitted): replaced hardcoded `Good morning, Aum.` with time-aware greeting (morning/afternoon/evening from viewer local time, `suppressHydrationWarning` for server/client hour skew) + demo user's first name from DB via new `src/lib/db/user.ts` (`getDemoUserFirstName()`), `dashboard/page.tsx` fetches name server-side and passes `userName` prop. Verified `lint + tsc + build` clean.
 - 2026-09-18 — Add Pro badge to Sidebar (Completed on `feature/add-pro-badge-sidebar`): added uppercase `PRO` shadcn `Badge` (`variant="secondary"`, `px-1.5 text-[10px] font-semibold tracking-wider`) to Files and Images rows in `AppSidebar` via `PRO_BADGE_ITEM_TYPES` set, shown only when expanded. Verified `lint + tsc + build` clean.
+- 2026-09-19 — Code Quality Warnings & Suggestions Cleanup (Completed on `feature/code-quality-warnings-suggestions-cleanup`): addressed 14 Warnings + 10 Suggestions from full codebase scan (6 Criticals deferred) — cached `getItemStats`/`getCollectionStats`/`getSidebarItemTypes` via React `cache()` to dedupe duplicate fetches, added `loading.tsx` skeletons + `<Suspense>` per section + `error.tsx`/`not-found.tsx` + `metadata`, added `try/catch` logging to `lib/db/*`, replaced `TopBar` `mockUser` with real `getDemoUser()` from `layout.tsx` and deleted 299-line `mock-data.ts`, removed duplicate `DashboardItem` types and consolidated `formatTypeLabel` + `Intl.RelativeTimeFormat` `timeAgo`, disabled dead UI (`New item/collection`, `View all`, `Filter`, `Settings`, search) with `aria-disabled`/`Coming soon`, fixed search a11y (`label`/`aria-label`, controlled input, `⌘K` focus handler) and icon a11y (`aria-hidden` + `sr-only` for Pin/Star), fixed greeting hydration via client-only `useEffect`, fixed `toDashboardItem` to DB `orderBy take:1` + `sanitizeColor` allowlist, fixed naive pluralization via centralized `typeHref`, hardened `DashboardShell` with `useMediaQuery` hook + `DASHBOARD_BREAKPOINT_QUERY` guard, extracted magic numbers to `src/lib/constants.ts` (`DASHBOARD_LIMITS`, `UNKNOWN_TYPE_SORT_ORDER`, `BCRYPT_ROUNDS`, `GREETING_HOURS`, `SYSTEM_TYPE_ORDER`, etc.) and deduped `DEMO_USER_EMAIL`, added empty-state CTA cards for Collections/Recent/Pinned, added `@@index` on `Item`/`Collection` (`isPinned/isFavorite/updatedAt`) via migration `20260919120353_add_dashboard_indexes`, decomposed `AppSidebar.tsx` 289 lines into `SidebarBrand`/`ItemTypeNav`/`CollectionNav`/`SidebarSection`, bumped `tsconfig` `ES2017`→`ES2022`, added `vitest` harness (26 tests for `timeAgo`/`rankTypesByFrequency`/`toDashboardItem`/`sanitizeColor`) + `playwright` smoke + `e2e/dashboard.spec.ts`, fixed `sslmode` deprecation in `src/lib/prisma.ts` (`verify-full` normalize) + `.env.example`. Verified `lint + tsc + build` clean, `vitest 26/26`, `prisma validate/generate/migrate`. Merge `f316955` on `main`, pushed to `origin/main`.

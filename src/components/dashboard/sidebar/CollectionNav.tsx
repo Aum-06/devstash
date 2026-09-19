@@ -6,6 +6,7 @@ import { Folder, Star } from "lucide-react";
 
 import type { SidebarCollection } from "@/lib/db/collections";
 import { sanitizeColor } from "@/lib/constants";
+import { FAVORITE_STAR_GOLD } from "@/components/dashboard/dashboard-helpers";
 import { cn } from "@/lib/utils";
 
 interface CollectionNavProps {
@@ -37,7 +38,13 @@ export function CollectionNav({ collapsed, favorites, recents, onNavigate }: Col
               title={collection.name}
               className={linkClass(pathname === `/collections/${collection.id}`)}
             >
-              <Star aria-hidden="true" className="size-4 shrink-0 fill-amber-400 text-amber-400" />
+              {/* Golden favorite star — direct fill/stroke, no stylesheet dependency. */}
+              <Star
+                aria-hidden="true"
+                fill={FAVORITE_STAR_GOLD}
+                stroke={FAVORITE_STAR_GOLD}
+                className="size-4 shrink-0"
+              />
               {!collapsed && (
                 <>
                   <span className="flex-1 truncate">{collection.name}</span>

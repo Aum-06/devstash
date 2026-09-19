@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { DEMO_USER_EMAIL } from "@/lib/constants";
+import { logger } from "@/lib/logger";
 
 export async function getDemoUserFirstName(): Promise<string | null> {
   try {
@@ -12,7 +13,7 @@ export async function getDemoUserFirstName(): Promise<string | null> {
     const first = source.split(/\s+/)[0]?.split("@")[0];
     return first || null;
   } catch (error) {
-    console.error("[db] getDemoUserFirstName failed", error);
+    logger.error("[db] getDemoUserFirstName failed", error);
     return null;
   }
 }
@@ -25,7 +26,7 @@ export async function getDemoUser(): Promise<{ name: string | null; email: strin
     });
     return user;
   } catch (error) {
-    console.error("[db] getDemoUser failed", error);
+    logger.error("[db] getDemoUser failed", error);
     return null;
   }
 }

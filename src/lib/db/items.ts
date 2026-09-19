@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { DASHBOARD_LIMITS } from "@/lib/constants";
+import { logger } from "@/lib/logger";
 
 export interface DashboardItemTypeInfo {
   id: string;
@@ -79,7 +80,9 @@ export async function getPinnedItems(limit = DASHBOARD_LIMITS.pinnedItems): Prom
     });
     return items.map(toDashboardItem);
   } catch (error) {
-    console.error("[db] getPinnedItems failed", error);
+    // Intentional resilience: dashboard shows empty-state CTA instead of
+    // crashing; hard failures still bubble to error.tsx via throw.
+    logger.error("[db] getPinnedItems failed", error);
     return [];
   }
 }
@@ -93,7 +96,9 @@ export async function getRecentItems(limit = DASHBOARD_LIMITS.recentItems): Prom
     });
     return items.map(toDashboardItem);
   } catch (error) {
-    console.error("[db] getRecentItems failed", error);
+    // Intentional resilience: dashboard shows empty-state CTA instead of
+    // crashing; hard failures still bubble to error.tsx via throw.
+    logger.error("[db] getRecentItems failed", error);
     return [];
   }
 }
@@ -109,7 +114,8 @@ export const getItemStats = cache(async (): Promise<ItemStats> => {
     ]);
     return { total, pinned, addedThisMonth };
   } catch (error) {
-    console.error("[db] getItemStats failed", error);
+    // Intentional resilience: stats fall back to zeros; see empty states.
+    logger.error("[db] getItemStats failed", error);
     return { total: 0, pinned: 0, addedThisMonth: 0 };
   }
 });

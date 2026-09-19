@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { DASHBOARD_LIMITS } from "@/lib/constants";
+import { logger } from "@/lib/logger";
 
 export interface CollectionTypeInfo {
   id: string;
@@ -42,7 +43,13 @@ export interface CollectionStats {
 
 const collectionItemsInclude = {
   items: {
-    include: {
+    // Type sample for dominant-color ranking — capped to avoid loading
+    // thousands of rows; exact total comes from `_count` below.
+    // orderBy is required by Prisma when using take on a nested relation
+    // and keeps the sample deterministic.
+    take: DASHBOARD_LIMITS.collectionTypeSample,
+    orderBy: { addedAt: "desc" },
+    select: {
       item: {
         select: {
           id: true,
@@ -52,6 +59,9 @@ const collectionItemsInclude = {
         },
       },
     },
+  },
+  _count: {
+    select: { items: true },
   },
 } as const;
 
@@ -83,13 +93,14 @@ function toSidebarCollection(
     id: string;
     name: string;
     isFavorite: boolean;
+    _count: { items: number };
   },
 ): SidebarCollection {
   const ranked = rankTypesByFrequency(collection);
   return {
     id: collection.id,
     name: collection.name,
-    itemCount: collection.items.length,
+    itemCount: collection._count.items,
     isFavorite: collection.isFavorite,
     dominantColor: ranked[0]?.info.color ?? null,
   };
@@ -112,7 +123,7 @@ export async function getRecentCollections(
         name: collection.name,
         description: collection.description,
         isFavorite: collection.isFavorite,
-        itemCount: collection.items.length,
+        itemCount: collection._count.items,
         createdAt: collection.createdAt,
         updatedAt: collection.updatedAt,
         types: ranked.map((entry) => entry.info),
@@ -120,19 +131,22 @@ export async function getRecentCollections(
       };
     });
   } catch (error) {
-    console.error("[db] getRecentCollections failed", error);
+    // Intentional resilience: dashboard shows empty-state CTA.
+    logger.error("[db] getRecentCollections failed", error);
     return [];
   }
 }
 
 export async function getSidebarCollections(
   recentLimit = DASHBOARD_LIMITS.sidebarRecentCollections,
+  favoritesLimit = DASHBOARD_LIMITS.sidebarFavoriteCollections,
 ): Promise<SidebarCollections> {
   try {
     const [favorites, recents] = await Promise.all([
       prisma.collection.findMany({
         where: { isFavorite: true },
         orderBy: { updatedAt: "desc" },
+        take: favoritesLimit,
         include: collectionItemsInclude,
       }),
       prisma.collection.findMany({
@@ -148,7 +162,8 @@ export async function getSidebarCollections(
       recents: recents.map(toSidebarCollection),
     };
   } catch (error) {
-    console.error("[db] getSidebarCollections failed", error);
+    // Intentional resilience: sidebar renders without collections.
+    logger.error("[db] getSidebarCollections failed", error);
     return { favorites: [], recents: [] };
   }
 }
@@ -161,7 +176,8 @@ export const getCollectionStats = cache(async (): Promise<CollectionStats> => {
     ]);
     return { total, favorites };
   } catch (error) {
-    console.error("[db] getCollectionStats failed", error);
+    // Intentional resilience: stats fall back to zeros.
+    logger.error("[db] getCollectionStats failed", error);
     return { total: 0, favorites: 0 };
   }
 });

@@ -42,7 +42,7 @@ export async function DashboardStats() {
             </div>
             <p className="mt-3 flex items-baseline gap-2">
               <span className="text-3xl font-bold">{value}</span>
-              <span className="text-sm text-emerald-400">{sub}</span>
+              <span className="text-sm text-emerald-300">{sub}</span>
             </p>
           </CardContent>
         </Card>
