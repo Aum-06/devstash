@@ -1,8 +1,8 @@
 import bcrypt from "bcryptjs";
 import { ContentType } from "../generated/prisma/client";
 import { prisma } from "../src/lib/prisma";
+import { BCRYPT_ROUNDS, DEMO_USER_EMAIL } from "../src/lib/constants";
 
-const DEMO_USER_EMAIL = "demo@devstash.io";
 const DEMO_USER_NAME = "Demo User";
 const DEMO_USER_PASSWORD = "12345678";
 
@@ -484,7 +484,7 @@ async function ensureSystemTypes(): Promise<Map<string, string>> {
 
 async function ensureDemoUser(): Promise<string> {
   console.log("Seeding demo user...");
-  const password = await bcrypt.hash(DEMO_USER_PASSWORD, 12);
+  const password = await bcrypt.hash(DEMO_USER_PASSWORD, BCRYPT_ROUNDS);
   const existing = await prisma.user.findUnique({
     where: { email: DEMO_USER_EMAIL },
     select: { id: true, emailVerified: true },

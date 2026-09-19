@@ -118,6 +118,9 @@ model Item {
   @@index([userId])
   @@index([itemTypeId])
   @@index([createdAt])
+  @@index([updatedAt])
+  @@index([isPinned, updatedAt])
+  @@index([isFavorite, updatedAt])
   @@map("items")
 }
 
@@ -164,6 +167,8 @@ model Collection {
   items ItemCollection[]
 
   @@index([userId])
+  @@index([updatedAt])
+  @@index([isFavorite, updatedAt])
   @@map("collections")
 }
 

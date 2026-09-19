@@ -4,18 +4,26 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { getSidebarCollections } from "@/lib/db/collections";
 import { getSidebarItemTypes } from "@/lib/db/item-types";
 import { getItemStats } from "@/lib/db/items";
+import { getDemoUser } from "@/lib/db/user";
+import { DASHBOARD_LIMITS } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "Dashboard — DevStash",
+  description: "Your developer knowledge, right where you left it.",
+};
 
 export default async function DashboardLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  const [itemTypes, { favorites, recents }, { total }] = await Promise.all([
+  const [itemTypes, { favorites, recents }, { total }, demoUser] = await Promise.all([
     getSidebarItemTypes(),
-    getSidebarCollections(4),
+    getSidebarCollections(DASHBOARD_LIMITS.sidebarRecentCollections),
     getItemStats(),
+    getDemoUser(),
   ]);
 
   return (
@@ -26,6 +34,7 @@ export default async function DashboardLayout({
         favoriteCollections: favorites,
         recentCollections: recents,
       }}
+      user={demoUser}
     >
       {children}
     </DashboardShell>

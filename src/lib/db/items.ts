@@ -1,4 +1,7 @@
+import { cache } from "react";
+
 import { prisma } from "@/lib/prisma";
+import { DASHBOARD_LIMITS } from "@/lib/constants";
 
 export interface DashboardItemTypeInfo {
   id: string;
@@ -35,6 +38,8 @@ const itemWithRelations = {
         select: { id: true, name: true },
       },
     },
+    orderBy: { collection: { name: "asc" } },
+    take: 1,
   },
 } as const;
 
@@ -50,10 +55,7 @@ type ItemWithRelations = {
   collections: Array<{ collection: { id: string; name: string } }>;
 };
 
-function toDashboardItem(item: ItemWithRelations): DashboardItemWithType {
-  const names = item.collections
-    .map((join) => join.collection.name)
-    .sort((a, b) => a.localeCompare(b));
+export function toDashboardItem(item: ItemWithRelations): DashboardItemWithType {
   return {
     id: item.id,
     title: item.title,
@@ -63,40 +65,51 @@ function toDashboardItem(item: ItemWithRelations): DashboardItemWithType {
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
     itemType: item.itemType,
-    collectionName: names[0] ?? null,
+    collectionName: item.collections[0]?.collection.name ?? null,
   };
 }
 
-export async function getPinnedItems(
-  limit = 6,
-): Promise<DashboardItemWithType[]> {
-  const items = await prisma.item.findMany({
-    where: { isPinned: true },
-    orderBy: { updatedAt: "desc" },
-    take: limit,
-    include: itemWithRelations,
-  });
-  return items.map(toDashboardItem);
+export async function getPinnedItems(limit = DASHBOARD_LIMITS.pinnedItems): Promise<DashboardItemWithType[]> {
+  try {
+    const items = await prisma.item.findMany({
+      where: { isPinned: true },
+      orderBy: { updatedAt: "desc" },
+      take: limit,
+      include: itemWithRelations,
+    });
+    return items.map(toDashboardItem);
+  } catch (error) {
+    console.error("[db] getPinnedItems failed", error);
+    return [];
+  }
 }
 
-export async function getRecentItems(
-  limit = 10,
-): Promise<DashboardItemWithType[]> {
-  const items = await prisma.item.findMany({
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    include: itemWithRelations,
-  });
-  return items.map(toDashboardItem);
+export async function getRecentItems(limit = DASHBOARD_LIMITS.recentItems): Promise<DashboardItemWithType[]> {
+  try {
+    const items = await prisma.item.findMany({
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      include: itemWithRelations,
+    });
+    return items.map(toDashboardItem);
+  } catch (error) {
+    console.error("[db] getRecentItems failed", error);
+    return [];
+  }
 }
 
-export async function getItemStats(): Promise<ItemStats> {
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const [total, pinned, addedThisMonth] = await Promise.all([
-    prisma.item.count(),
-    prisma.item.count({ where: { isPinned: true } }),
-    prisma.item.count({ where: { createdAt: { gte: startOfMonth } } }),
-  ]);
-  return { total, pinned, addedThisMonth };
-}
+export const getItemStats = cache(async (): Promise<ItemStats> => {
+  try {
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const [total, pinned, addedThisMonth] = await Promise.all([
+      prisma.item.count(),
+      prisma.item.count({ where: { isPinned: true } }),
+      prisma.item.count({ where: { createdAt: { gte: startOfMonth } } }),
+    ]);
+    return { total, pinned, addedThisMonth };
+  } catch (error) {
+    console.error("[db] getItemStats failed", error);
+    return { total: 0, pinned: 0, addedThisMonth: 0 };
+  }
+});
