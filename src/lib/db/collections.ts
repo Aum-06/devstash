@@ -1,4 +1,7 @@
+import { cache } from "react";
+
 import { prisma } from "@/lib/prisma";
+import { DASHBOARD_LIMITS } from "@/lib/constants";
 
 export interface CollectionTypeInfo {
   id: string;
@@ -58,9 +61,7 @@ type CollectionItemsRow = {
   }>;
 };
 
-function rankTypesByFrequency(
-  row: CollectionItemsRow,
-): { info: CollectionTypeInfo; count: number }[] {
+export function rankTypesByFrequency(row: CollectionItemsRow): { info: CollectionTypeInfo; count: number }[] {
   const counts = new Map<string, { info: CollectionTypeInfo; count: number }>();
   for (const join of row.items) {
     const type = join.item.itemType;
@@ -95,57 +96,72 @@ function toSidebarCollection(
 }
 
 export async function getRecentCollections(
-  limit = 6,
+  limit = DASHBOARD_LIMITS.recentCollections,
 ): Promise<DashboardCollectionWithTypes[]> {
-  const collections = await prisma.collection.findMany({
-    orderBy: { updatedAt: "desc" },
-    take: limit,
-    include: collectionItemsInclude,
-  });
+  try {
+    const collections = await prisma.collection.findMany({
+      orderBy: { updatedAt: "desc" },
+      take: limit,
+      include: collectionItemsInclude,
+    });
 
-  return collections.map((collection) => {
-    const ranked = rankTypesByFrequency(collection);
-    return {
-      id: collection.id,
-      name: collection.name,
-      description: collection.description,
-      isFavorite: collection.isFavorite,
-      itemCount: collection.items.length,
-      createdAt: collection.createdAt,
-      updatedAt: collection.updatedAt,
-      types: ranked.map((entry) => entry.info),
-      dominantColor: ranked[0]?.info.color ?? null,
-    };
-  });
+    return collections.map((collection) => {
+      const ranked = rankTypesByFrequency(collection);
+      return {
+        id: collection.id,
+        name: collection.name,
+        description: collection.description,
+        isFavorite: collection.isFavorite,
+        itemCount: collection.items.length,
+        createdAt: collection.createdAt,
+        updatedAt: collection.updatedAt,
+        types: ranked.map((entry) => entry.info),
+        dominantColor: ranked[0]?.info.color ?? null,
+      };
+    });
+  } catch (error) {
+    console.error("[db] getRecentCollections failed", error);
+    return [];
+  }
 }
 
 export async function getSidebarCollections(
-  recentLimit = 4,
+  recentLimit = DASHBOARD_LIMITS.sidebarRecentCollections,
 ): Promise<SidebarCollections> {
-  const [favorites, recents] = await Promise.all([
-    prisma.collection.findMany({
-      where: { isFavorite: true },
-      orderBy: { updatedAt: "desc" },
-      include: collectionItemsInclude,
-    }),
-    prisma.collection.findMany({
-      where: { isFavorite: false },
-      orderBy: { updatedAt: "desc" },
-      take: recentLimit,
-      include: collectionItemsInclude,
-    }),
-  ]);
+  try {
+    const [favorites, recents] = await Promise.all([
+      prisma.collection.findMany({
+        where: { isFavorite: true },
+        orderBy: { updatedAt: "desc" },
+        include: collectionItemsInclude,
+      }),
+      prisma.collection.findMany({
+        where: { isFavorite: false },
+        orderBy: { updatedAt: "desc" },
+        take: recentLimit,
+        include: collectionItemsInclude,
+      }),
+    ]);
 
-  return {
-    favorites: favorites.map(toSidebarCollection),
-    recents: recents.map(toSidebarCollection),
-  };
+    return {
+      favorites: favorites.map(toSidebarCollection),
+      recents: recents.map(toSidebarCollection),
+    };
+  } catch (error) {
+    console.error("[db] getSidebarCollections failed", error);
+    return { favorites: [], recents: [] };
+  }
 }
 
-export async function getCollectionStats(): Promise<CollectionStats> {
-  const [total, favorites] = await Promise.all([
-    prisma.collection.count(),
-    prisma.collection.count({ where: { isFavorite: true } }),
-  ]);
-  return { total, favorites };
-}
+export const getCollectionStats = cache(async (): Promise<CollectionStats> => {
+  try {
+    const [total, favorites] = await Promise.all([
+      prisma.collection.count(),
+      prisma.collection.count({ where: { isFavorite: true } }),
+    ]);
+    return { total, favorites };
+  } catch (error) {
+    console.error("[db] getCollectionStats failed", error);
+    return { total: 0, favorites: 0 };
+  }
+});

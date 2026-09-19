@@ -1,4 +1,7 @@
+import { cache } from "react";
+
 import { prisma } from "@/lib/prisma";
+import { SYSTEM_TYPE_ORDER, UNKNOWN_TYPE_SORT_ORDER } from "@/lib/constants";
 
 export interface SidebarItemType {
   id: string;
@@ -8,40 +11,36 @@ export interface SidebarItemType {
   itemCount: number;
 }
 
-// Canonical sidebar order, matching the system-type seed order.
-const SYSTEM_TYPE_ORDER = [
-  "snippet",
-  "prompt",
-  "command",
-  "note",
-  "file",
-  "image",
-  "link",
-];
+export const getSidebarItemTypes = cache(async (): Promise<SidebarItemType[]> => {
+  try {
+    const types = await prisma.itemType.findMany({
+      where: { isSystem: true },
+      select: {
+        id: true,
+        name: true,
+        icon: true,
+        color: true,
+        _count: { select: { items: true } },
+      },
+    });
 
-export async function getSidebarItemTypes(): Promise<SidebarItemType[]> {
-  const types = await prisma.itemType.findMany({
-    where: { isSystem: true },
-    select: {
-      id: true,
-      name: true,
-      icon: true,
-      color: true,
-      _count: { select: { items: true } },
-    },
-  });
+    const order = new Map<string, number>(SYSTEM_TYPE_ORDER.map((name, index) => [name, index] as [string, number]));
 
-  const order = new Map(SYSTEM_TYPE_ORDER.map((name, index) => [name, index]));
-
-  return types
-    .map((type) => ({
-      id: type.id,
-      name: type.name,
-      icon: type.icon,
-      color: type.color,
-      itemCount: type._count.items,
-    }))
-    .sort(
-      (a, b) => (order.get(a.name) ?? 99) - (order.get(b.name) ?? 99),
-    );
-}
+    return types
+      .map((type) => ({
+        id: type.id,
+        name: type.name,
+        icon: type.icon,
+        color: type.color,
+        itemCount: type._count.items,
+      }))
+      .sort(
+        (a, b) =>
+          (order.get(a.name) ?? UNKNOWN_TYPE_SORT_ORDER) -
+          (order.get(b.name) ?? UNKNOWN_TYPE_SORT_ORDER),
+      );
+  } catch (error) {
+    console.error("[db] getSidebarItemTypes failed", error);
+    return [];
+  }
+});

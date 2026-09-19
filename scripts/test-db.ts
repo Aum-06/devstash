@@ -1,6 +1,5 @@
 import { prisma } from "../src/lib/prisma";
-
-const DEMO_USER_EMAIL = "demo@devstash.io";
+import { DEMO_USER_EMAIL } from "../src/lib/constants";
 
 const EXPECTED_COLLECTIONS: Array<{
   name: string;

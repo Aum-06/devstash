@@ -34,14 +34,11 @@ export async function DashboardStats() {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {stats.map(({ label, value, sub, Icon }) => (
-        <Card
-          key={label}
-          className="gap-0 rounded-2xl py-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
-        >
+        <Card key={label} className="gap-0 rounded-2xl py-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl">
           <CardContent className="px-5">
             <div className="flex items-center justify-between">
               <CardDescription>{label}</CardDescription>
-              <Icon className="size-4 text-muted-foreground" />
+              <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
             </div>
             <p className="mt-3 flex items-baseline gap-2">
               <span className="text-3xl font-bold">{value}</span>
