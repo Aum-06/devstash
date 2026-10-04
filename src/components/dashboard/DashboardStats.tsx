@@ -4,11 +4,11 @@ import { Card, CardContent, CardDescription } from "@/components/ui/card";
 import { getCollectionStats } from "@/lib/db/collections";
 import { getItemStats } from "@/lib/db/items";
 
-export async function DashboardStats() {
+export async function DashboardStats({ userId }: { userId: string }) {
   const [
     { total: totalItems, pinned, addedThisMonth },
     { total: totalCollections, favorites },
-  ] = await Promise.all([getItemStats(), getCollectionStats()]);
+  ] = await Promise.all([getItemStats(userId), getCollectionStats(userId)]);
 
   const stats = [
     {

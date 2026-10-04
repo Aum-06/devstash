@@ -12,7 +12,7 @@ export interface SidebarItemType {
   itemCount: number;
 }
 
-export const getSidebarItemTypes = cache(async (): Promise<SidebarItemType[]> => {
+export const getSidebarItemTypes = cache(async (userId: string): Promise<SidebarItemType[]> => {
   try {
     const types = await prisma.itemType.findMany({
       where: { isSystem: true },
@@ -21,7 +21,7 @@ export const getSidebarItemTypes = cache(async (): Promise<SidebarItemType[]> =>
         name: true,
         icon: true,
         color: true,
-        _count: { select: { items: true } },
+        _count: { select: { items: { where: { userId } } } },
       },
     });
 

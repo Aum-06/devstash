@@ -67,8 +67,8 @@ function PinnedCard({ item }: { item: DashboardItemWithType }) {
   );
 }
 
-export async function PinnedSection() {
-  const pinnedItems = await getPinnedItems();
+export async function PinnedSection({ userId }: { userId: string }) {
+  const pinnedItems = await getPinnedItems(userId);
 
   if (pinnedItems.length === 0) {
     return (

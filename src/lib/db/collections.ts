@@ -107,10 +107,12 @@ function toSidebarCollection(
 }
 
 export async function getRecentCollections(
+  userId: string,
   limit = DASHBOARD_LIMITS.recentCollections,
 ): Promise<DashboardCollectionWithTypes[]> {
   try {
     const collections = await prisma.collection.findMany({
+      where: { userId },
       orderBy: { updatedAt: "desc" },
       take: limit,
       include: collectionItemsInclude,
@@ -138,19 +140,20 @@ export async function getRecentCollections(
 }
 
 export async function getSidebarCollections(
+  userId: string,
   recentLimit = DASHBOARD_LIMITS.sidebarRecentCollections,
   favoritesLimit = DASHBOARD_LIMITS.sidebarFavoriteCollections,
 ): Promise<SidebarCollections> {
   try {
     const [favorites, recents] = await Promise.all([
       prisma.collection.findMany({
-        where: { isFavorite: true },
+        where: { userId, isFavorite: true },
         orderBy: { updatedAt: "desc" },
         take: favoritesLimit,
         include: collectionItemsInclude,
       }),
       prisma.collection.findMany({
-        where: { isFavorite: false },
+        where: { userId, isFavorite: false },
         orderBy: { updatedAt: "desc" },
         take: recentLimit,
         include: collectionItemsInclude,
@@ -168,11 +171,11 @@ export async function getSidebarCollections(
   }
 }
 
-export const getCollectionStats = cache(async (): Promise<CollectionStats> => {
+export const getCollectionStats = cache(async (userId: string): Promise<CollectionStats> => {
   try {
     const [total, favorites] = await Promise.all([
-      prisma.collection.count(),
-      prisma.collection.count({ where: { isFavorite: true } }),
+      prisma.collection.count({ where: { userId } }),
+      prisma.collection.count({ where: { userId, isFavorite: true } }),
     ]);
     return { total, favorites };
   } catch (error) {

@@ -7,6 +7,9 @@ import Credentials from "next-auth/providers/credentials";
 // The Credentials `authorize` here is a placeholder — the real bcrypt
 // validation lives in `src/auth.ts` (Node runtime only).
 export default {
+  pages: {
+    signIn: "/sign-in",
+  },
   providers: [
     GitHub,
     Credentials({
