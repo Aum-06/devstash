@@ -1,10 +1,15 @@
 import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import bcrypt from "bcryptjs";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import authConfig from "./auth.config";
 
 // Full server-side config: Prisma adapter + JWT strategy.
-// `auth.config.ts` holds the edge-safe providers; this file adds DB access.
+// `auth.config.ts` holds the edge-safe providers; this file adds DB access
+// and replaces the Credentials placeholder with bcrypt validation.
+// (Function-form providers like GitHub carry no `id` key, so the filter
+// only drops the placeholder Credentials object.)
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" },
@@ -23,4 +28,38 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   ...authConfig,
+  providers: [
+    ...authConfig.providers.filter(
+      (provider) => !("id" in provider) || provider.id !== "credentials",
+    ),
+    Credentials({
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      authorize: async (credentials) => {
+        const email = credentials?.email;
+        const password = credentials?.password;
+        if (typeof email !== "string" || typeof password !== "string") {
+          return null;
+        }
+
+        const user = await prisma.user.findUnique({
+          where: { email: email.trim().toLowerCase() },
+          select: { id: true, email: true, name: true, password: true },
+        });
+        // Same `null` for missing user and wrong password (no enumeration).
+        if (!user?.password) {
+          return null;
+        }
+
+        const isValid = await bcrypt.compare(password, user.password);
+        if (!isValid) {
+          return null;
+        }
+
+        return { id: user.id, email: user.email, name: user.name };
+      },
+    }),
+  ],
 });
