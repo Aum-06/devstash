@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
 
+import { auth } from "@/auth";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { getSidebarCollections } from "@/lib/db/collections";
 import { getSidebarItemTypes } from "@/lib/db/item-types";
 import { getItemStats } from "@/lib/db/items";
-import { getDemoUser } from "@/lib/db/user";
 import { DASHBOARD_LIMITS } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
@@ -19,12 +20,24 @@ export default async function DashboardLayout({
 }: {
   children: ReactNode;
 }) {
-  const [itemTypes, { favorites, recents }, { total }, demoUser] = await Promise.all([
-    getSidebarItemTypes(),
-    getSidebarCollections(DASHBOARD_LIMITS.sidebarRecentCollections),
-    getItemStats(),
-    getDemoUser(),
+  const session = await auth();
+  const userId = session?.user?.id;
+  // Belt-and-braces behind the proxy: dashboard data is per-user, so
+  // unauthenticated requests redirect instead of leaking another user.
+  if (!userId) {
+    redirect("/sign-in");
+  }
+
+  const [itemTypes, { favorites, recents }, { total }] = await Promise.all([
+    getSidebarItemTypes(userId),
+    getSidebarCollections(userId, DASHBOARD_LIMITS.sidebarRecentCollections),
+    getItemStats(userId),
   ]);
+
+  // Session user for shell chrome; null only if the provider omitted fields.
+  const user = session.user.email
+    ? { name: session.user.name ?? null, email: session.user.email, image: session.user.image ?? null }
+    : null;
 
   return (
     <DashboardShell
@@ -34,7 +47,7 @@ export default async function DashboardLayout({
         favoriteCollections: favorites,
         recentCollections: recents,
       }}
-      user={demoUser}
+      user={user}
     >
       {children}
     </DashboardShell>

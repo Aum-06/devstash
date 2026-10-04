@@ -5,7 +5,7 @@ import { PanelLeft, Plus, Search, SlidersHorizontal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DEMO_USER_EMAIL } from "@/lib/constants";
 import type { TopBarUser } from "@/types/user";
 
@@ -101,6 +101,7 @@ export function TopBar({ onToggleSidebar, user }: TopBarProps) {
           className="rounded-full"
         >
           <Avatar className="size-9">
+            {user?.image ? <AvatarImage src={user.image} alt={displayName} /> : null}
             <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">{fallback}</AvatarFallback>
           </Avatar>
         </span>

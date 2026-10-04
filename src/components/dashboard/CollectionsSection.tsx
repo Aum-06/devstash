@@ -60,8 +60,8 @@ function CollectionCard({ collection }: { collection: DashboardCollectionWithTyp
   );
 }
 
-export async function CollectionsSection() {
-  const recentCollections = await getRecentCollections();
+export async function CollectionsSection({ userId }: { userId: string }) {
+  const recentCollections = await getRecentCollections(userId);
 
   if (recentCollections.length === 0) {
     return (

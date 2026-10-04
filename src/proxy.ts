@@ -3,22 +3,23 @@ import authConfig from "./auth.config";
 
 const { auth } = NextAuth(authConfig);
 
-// Protect `/dashboard/*`: redirect unauthenticated users to sign-in.
+// Protect `/dashboard/*` and `/profile`: redirect unauthenticated users to sign-in.
 // Must be a named `proxy` export (Next.js 16 convention, not default).
 export const proxy = auth(async function proxy(req) {
   const isLoggedIn = !!req.auth;
-  const isDashboard = req.nextUrl.pathname.startsWith("/dashboard");
+  const pathname = req.nextUrl.pathname;
+  const isProtected = pathname.startsWith("/dashboard") || pathname.startsWith("/profile");
 
-  if (isDashboard && !isLoggedIn) {
-    const signInUrl = new URL("/api/auth/signin", req.nextUrl.origin);
+  if (isProtected && !isLoggedIn) {
+    const signInUrl = new URL("/sign-in", req.nextUrl.origin);
     signInUrl.searchParams.set(
       "callbackUrl",
-      req.nextUrl.pathname + req.nextUrl.search,
+      pathname + req.nextUrl.search,
     );
     return Response.redirect(signInUrl);
   }
 });
 
 export const config = {
-  matcher: ["/dashboard/:path*"],
+  matcher: ["/dashboard/:path*", "/profile"],
 };

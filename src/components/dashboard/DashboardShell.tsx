@@ -51,7 +51,7 @@ export function DashboardShell({ children, sidebarData, user }: DashboardShellPr
         className={cn("hidden shrink-0 border-r transition-[width] duration-200 lg:block", collapsed ? "w-16" : "w-64")}
       >
         <div className="sticky top-0 flex h-screen flex-col">
-          <AppSidebar collapsed={collapsed} {...sidebarData} />
+          <AppSidebar collapsed={collapsed} user={user} {...sidebarData} />
         </div>
       </aside>
 
@@ -60,6 +60,7 @@ export function DashboardShell({ children, sidebarData, user }: DashboardShellPr
           <SheetTitle className="sr-only">Sidebar</SheetTitle>
           <AppSidebar
             onNavigate={closeMobileSidebar}
+            user={user}
             {...sidebarData}
             headerAction={
               <Button type="button" variant="ghost" size="icon" onClick={closeMobileSidebar} aria-label="Close sidebar" className="ml-auto">

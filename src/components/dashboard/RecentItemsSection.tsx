@@ -73,8 +73,8 @@ function RecentCard({ item }: { item: DashboardItemWithType }) {
   );
 }
 
-export async function RecentItemsSection() {
-  const recentItems = await getRecentItems();
+export async function RecentItemsSection({ userId }: { userId: string }) {
+  const recentItems = await getRecentItems(userId);
 
   if (recentItems.length === 0) {
     return (

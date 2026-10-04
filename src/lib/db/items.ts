@@ -70,10 +70,13 @@ export function toDashboardItem(item: ItemWithRelations): DashboardItemWithType 
   };
 }
 
-export async function getPinnedItems(limit = DASHBOARD_LIMITS.pinnedItems): Promise<DashboardItemWithType[]> {
+export async function getPinnedItems(
+  userId: string,
+  limit = DASHBOARD_LIMITS.pinnedItems,
+): Promise<DashboardItemWithType[]> {
   try {
     const items = await prisma.item.findMany({
-      where: { isPinned: true },
+      where: { userId, isPinned: true },
       orderBy: { updatedAt: "desc" },
       take: limit,
       include: itemWithRelations,
@@ -87,9 +90,13 @@ export async function getPinnedItems(limit = DASHBOARD_LIMITS.pinnedItems): Prom
   }
 }
 
-export async function getRecentItems(limit = DASHBOARD_LIMITS.recentItems): Promise<DashboardItemWithType[]> {
+export async function getRecentItems(
+  userId: string,
+  limit = DASHBOARD_LIMITS.recentItems,
+): Promise<DashboardItemWithType[]> {
   try {
     const items = await prisma.item.findMany({
+      where: { userId },
       orderBy: { createdAt: "desc" },
       take: limit,
       include: itemWithRelations,
@@ -103,14 +110,14 @@ export async function getRecentItems(limit = DASHBOARD_LIMITS.recentItems): Prom
   }
 }
 
-export const getItemStats = cache(async (): Promise<ItemStats> => {
+export const getItemStats = cache(async (userId: string): Promise<ItemStats> => {
   try {
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const [total, pinned, addedThisMonth] = await Promise.all([
-      prisma.item.count(),
-      prisma.item.count({ where: { isPinned: true } }),
-      prisma.item.count({ where: { createdAt: { gte: startOfMonth } } }),
+      prisma.item.count({ where: { userId } }),
+      prisma.item.count({ where: { userId, isPinned: true } }),
+      prisma.item.count({ where: { userId, createdAt: { gte: startOfMonth } } }),
     ]);
     return { total, pinned, addedThisMonth };
   } catch (error) {
