@@ -14,7 +14,7 @@ function safeCallbackUrl(value: string | undefined): string {
 }
 
 interface SignInPageProps {
-  searchParams: Promise<{ callbackUrl?: string; registered?: string; verified?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; registered?: string; verified?: string; reset?: string }>;
 }
 
 export const metadata = {
@@ -32,7 +32,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
 
   return (
     <AuthShell>
-      <SignInForm callbackUrl={callbackUrl} registered={params.registered === "1"} verified={params.verified === "1"} />
+      <SignInForm callbackUrl={callbackUrl} registered={params.registered === "1"} verified={params.verified === "1"} reset={params.reset === "1"} />
     </AuthShell>
   );
 }

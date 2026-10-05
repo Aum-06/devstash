@@ -19,6 +19,13 @@ export const BCRYPT_ROUNDS = 12 as const;
 export const VERIFICATION_TOKEN_EXPIRY_HOURS = 24 as const;
 export const VERIFICATION_RESEND_COOLDOWN_SECONDS = 60 as const;
 
+/** Password reset — reuses the VerificationToken model (no new table). Shorter
+ *  TTL than verification; identifier is namespaced so reset tokens never
+ *  clobber verification tokens for the same email. */
+export const PASSWORD_RESET_TOKEN_EXPIRY_HOURS = 1 as const;
+export const PASSWORD_RESET_REQUEST_COOLDOWN_SECONDS = 60 as const;
+export const PASSWORD_RESET_TOKEN_PREFIX = "password-reset:" as const;
+
 export const GREETING_HOURS = {
   morningEnd: 12,
   afternoonEnd: 18,

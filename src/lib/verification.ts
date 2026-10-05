@@ -1,6 +1,9 @@
 import { randomBytes } from "crypto";
 
 import {
+  PASSWORD_RESET_REQUEST_COOLDOWN_SECONDS,
+  PASSWORD_RESET_TOKEN_EXPIRY_HOURS,
+  PASSWORD_RESET_TOKEN_PREFIX,
   VERIFICATION_RESEND_COOLDOWN_SECONDS,
   VERIFICATION_TOKEN_EXPIRY_HOURS,
 } from "./constants";
@@ -78,5 +81,72 @@ export function resendRetryAfterSeconds(
   const fullTtlMs = VERIFICATION_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000;
   const ageMs = fullTtlMs - (expires.getTime() - now.getTime());
   const remainingMs = VERIFICATION_RESEND_COOLDOWN_SECONDS * 1000 - ageMs;
+  return Math.max(1, Math.ceil(remainingMs / 1000));
+}
+
+// ---------------------------------------------------------------------------
+// Password reset — same VerificationToken model, namespaced identifier.
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds the namespaced VerificationToken identifier for a password reset
+ * (`password-reset:<email>`). Namespacing keeps reset tokens from clobbering
+ * email-verification tokens for the same address — both share the table and
+ * both rotate via `deleteMany({ identifier })`.
+ */
+export function passwordResetIdentifier(email: string): string {
+  return `${PASSWORD_RESET_TOKEN_PREFIX}${email.trim().toLowerCase()}`;
+}
+
+/**
+ * Extracts the account email from a reset identifier. Returns `null` when the
+ * identifier is not a password-reset one (e.g. a verification token row).
+ */
+export function passwordResetEmailFromIdentifier(
+  identifier: string,
+): string | null {
+  if (!identifier.startsWith(PASSWORD_RESET_TOKEN_PREFIX)) return null;
+  const email = identifier.slice(PASSWORD_RESET_TOKEN_PREFIX.length);
+  return email || null;
+}
+
+export function passwordResetExpiryDate(from: Date = new Date()): Date {
+  return new Date(
+    from.getTime() + PASSWORD_RESET_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000,
+  );
+}
+
+export function buildPasswordResetUrl(appUrl: string, token: string): string {
+  const base = appUrl.replace(/\/+$/, "");
+  return `${base}/reset-password?token=${encodeURIComponent(token)}`;
+}
+
+/**
+ * Cooldown guard for the forgot-password endpoint. Same shape as
+ * `isResendRateLimited` but measured against the shorter reset TTL.
+ */
+export function isPasswordResetRateLimited(
+  expires: Date,
+  now: Date = new Date(),
+): boolean {
+  const remainingMs = expires.getTime() - now.getTime();
+  if (remainingMs <= 0) return false;
+  const fullTtlMs = PASSWORD_RESET_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000;
+  const ageMs = fullTtlMs - remainingMs;
+  return ageMs < PASSWORD_RESET_REQUEST_COOLDOWN_SECONDS * 1000;
+}
+
+/**
+ * Seconds until the forgot-password cooldown lifts for a token expiring at
+ * `expires`. Always >= 1 — only call when `isPasswordResetRateLimited` is true.
+ */
+export function passwordResetRetryAfterSeconds(
+  expires: Date,
+  now: Date = new Date(),
+): number {
+  const fullTtlMs = PASSWORD_RESET_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000;
+  const ageMs = fullTtlMs - (expires.getTime() - now.getTime());
+  const remainingMs =
+    PASSWORD_RESET_REQUEST_COOLDOWN_SECONDS * 1000 - ageMs;
   return Math.max(1, Math.ceil(remainingMs / 1000));
 }
