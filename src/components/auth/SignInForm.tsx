@@ -24,9 +24,10 @@ interface SignInFormProps {
   callbackUrl: string;
   registered?: boolean;
   verified?: boolean;
+  reset?: boolean;
 }
 
-export function SignInForm({ callbackUrl, registered, verified }: SignInFormProps) {
+export function SignInForm({ callbackUrl, registered, verified, reset }: SignInFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -103,6 +104,16 @@ export function SignInForm({ callbackUrl, registered, verified }: SignInFormProp
         </p>
       )}
 
+      {reset && (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-sm text-emerald-300"
+        >
+          <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          Password reset — sign in with your new password.
+        </p>
+      )}
+
       {registered && (
         <p
           role="status"
@@ -136,9 +147,17 @@ export function SignInForm({ callbackUrl, registered, verified }: SignInFormProp
           </div>
         </div>
         <div className="space-y-2">
-          <label htmlFor="sign-in-password" className="text-sm font-medium">
-            Password
-          </label>
+          <div className="flex items-center justify-between">
+            <label htmlFor="sign-in-password" className="text-sm font-medium">
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <div className="relative">
             <Lock
               aria-hidden="true"
