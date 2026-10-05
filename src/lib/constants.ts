@@ -15,6 +15,10 @@ export const UNKNOWN_TYPE_SORT_ORDER = 99 as const;
 
 export const BCRYPT_ROUNDS = 12 as const;
 
+/** Email verification (Resend) — single-use VerificationToken lifetime + resend cooldown. */
+export const VERIFICATION_TOKEN_EXPIRY_HOURS = 24 as const;
+export const VERIFICATION_RESEND_COOLDOWN_SECONDS = 60 as const;
+
 export const GREETING_HOURS = {
   morningEnd: 12,
   afternoonEnd: 18,

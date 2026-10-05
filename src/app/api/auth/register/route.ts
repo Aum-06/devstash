@@ -3,6 +3,11 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { BCRYPT_ROUNDS } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import { sendVerificationEmail } from "@/lib/email";
+import {
+  createVerificationToken,
+  verificationExpiryDate,
+} from "@/lib/verification";
 
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
@@ -24,7 +29,10 @@ function isValidEmail(value: unknown): value is string {
 /**
  * POST /api/auth/register — email/password sign-up.
  * Body: { name?, email, password, confirmPassword }
- * 201 { success, user } · 400 validation · 409 exists · 500 internal.
+ * 201 { success, user, emailSent } · 400 validation · 409 exists · 500 internal.
+ * Creates the user unverified, stores a single-use VerificationToken, and
+ * emails the click-through link via Resend. Email delivery failure does not
+ * fail registration — the client can offer a resend instead.
  */
 export async function POST(request: Request) {
   let body: RegisterBody;
@@ -91,7 +99,52 @@ export async function POST(request: Request) {
       select: { id: true, email: true, name: true },
     });
 
-    return NextResponse.json({ success: true, user }, { status: 201 });
+    // Single-use verification token (identifier = email, ~24h expiry).
+    // Old tokens for this email are replaced so only the latest link works.
+    const token = createVerificationToken();
+    try {
+      await prisma.verificationToken.deleteMany({
+        where: { identifier: normalizedEmail },
+      });
+      await prisma.verificationToken.create({
+        data: {
+          identifier: normalizedEmail,
+          token,
+          expires: verificationExpiryDate(),
+        },
+      });
+    } catch (error) {
+      logger.error("Failed to create verification token", error);
+      return NextResponse.json(
+        { success: false, error: "Internal server error" },
+        { status: 500 },
+      );
+    }
+
+    let appUrl: string | undefined;
+    try {
+      appUrl = new URL(request.url).origin;
+    } catch {
+      appUrl = undefined;
+    }
+    const { success: emailSent } = await sendVerificationEmail({
+      to: normalizedEmail,
+      token,
+      appUrl,
+    });
+    if (!emailSent) {
+      // No email went out — drop the token so the resend endpoint isn't
+      // cooldown-blocked by a token whose email never arrived.
+      try {
+        await prisma.verificationToken.deleteMany({
+          where: { identifier: normalizedEmail },
+        });
+      } catch (error) {
+        logger.error("Failed to clean up unsent verification token", error);
+      }
+    }
+
+    return NextResponse.json({ success: true, user, emailSent }, { status: 201 });
   } catch (error) {
     logger.error("Registration failed", error);
     return NextResponse.json(
