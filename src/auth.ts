@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
+import { isEmailVerificationEnabled } from "@/lib/verification";
 import authConfig from "./auth.config";
 
 /** Thrown when a password login hits an unverified email — surfaced as `result.error === code` with `redirect: false`. */
@@ -63,9 +64,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
-        // Password accounts must click the Resend verification link first.
+        // Password accounts must click the Resend verification link first —
+        // unless verification is disabled via EMAIL_VERIFICATION_ENABLED.
         // (OAuth-only accounts have no password and never hit this gate.)
-        if (!user.emailVerified) {
+        if (!user.emailVerified && isEmailVerificationEnabled()) {
           throw new UnverifiedEmailError();
         }
 

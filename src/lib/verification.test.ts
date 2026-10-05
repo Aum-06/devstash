@@ -3,12 +3,49 @@ import { describe, expect, it } from "vitest";
 import {
   buildVerificationUrl,
   createVerificationToken,
+  isEmailVerificationEnabled,
   isResendRateLimited,
   isVerificationTokenExpired,
   resendRetryAfterSeconds,
   verificationExpiryDate,
 } from "./verification";
 import { VERIFICATION_TOKEN_EXPIRY_HOURS } from "./constants";
+
+describe("isEmailVerificationEnabled", () => {
+  it("defaults to enabled when the env var is unset", () => {
+    expect(isEmailVerificationEnabled(undefined)).toBe(true);
+  });
+
+  it.each(["false", "FALSE", " False ", "0", "no", "NO"])(
+    "is disabled for %j",
+    (value) => {
+      expect(isEmailVerificationEnabled(value)).toBe(false);
+    },
+  );
+
+  it.each([undefined, "", "true", "TRUE", "1", "yes", "anything-else"])(
+    "is enabled for %j",
+    (value) => {
+      expect(isEmailVerificationEnabled(value)).toBe(true);
+    },
+  );
+
+  it("reads the live env var when called with no arguments", () => {
+    const original = process.env.EMAIL_VERIFICATION_ENABLED;
+    try {
+      process.env.EMAIL_VERIFICATION_ENABLED = "false";
+      expect(isEmailVerificationEnabled()).toBe(false);
+      delete process.env.EMAIL_VERIFICATION_ENABLED;
+      expect(isEmailVerificationEnabled()).toBe(true);
+    } finally {
+      if (original === undefined) {
+        delete process.env.EMAIL_VERIFICATION_ENABLED;
+      } else {
+        process.env.EMAIL_VERIFICATION_ENABLED = original;
+      }
+    }
+  });
+});
 
 describe("createVerificationToken", () => {
   it("returns a 64-char hex string", () => {

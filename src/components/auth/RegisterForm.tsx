@@ -54,9 +54,15 @@ export function RegisterForm() {
           confirmPassword,
         }),
       });
-      const data = (await response.json()) as { success: boolean; error?: string; emailSent?: boolean };
+      const data = (await response.json()) as { success: boolean; error?: string; emailSent?: boolean; verificationDisabled?: boolean };
       if (!response.ok || !data.success) {
         setError(data.error || "Registration failed. Try again.");
+        return;
+      }
+      // Verification disabled: the account is already verified — skip the
+      // /check-email detour and go straight to sign-in with the verified banner.
+      if (data.verificationDisabled) {
+        router.push("/sign-in?verified=1");
         return;
       }
       const params = new URLSearchParams({ email: trimmedEmail });

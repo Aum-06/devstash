@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { sendVerificationEmail } from "@/lib/email";
 import {
   createVerificationToken,
+  isEmailVerificationEnabled,
   isResendRateLimited,
   resendRetryAfterSeconds,
   verificationExpiryDate,
@@ -42,6 +43,16 @@ export async function POST(request: Request) {
     );
   }
   const normalizedEmail = email.trim().toLowerCase();
+
+  // Verification disabled: no email can or needs to be sent. Surface a clear
+  // error (rather than the generic "check your inbox") — the account, if it
+  // exists, is already usable for sign-in.
+  if (!isEmailVerificationEnabled()) {
+    return NextResponse.json(
+      { success: false, error: "Email verification is currently disabled" },
+      { status: 400 },
+    );
+  }
 
   try {
     const user = await prisma.user.findUnique({

@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { sendVerificationEmail } from "@/lib/email";
 import {
   createVerificationToken,
+  isEmailVerificationEnabled,
   verificationExpiryDate,
 } from "@/lib/verification";
 
@@ -33,6 +34,11 @@ function isValidEmail(value: unknown): value is string {
  * Creates the user unverified, stores a single-use VerificationToken, and
  * emails the click-through link via Resend. Email delivery failure does not
  * fail registration — the client can offer a resend instead.
+ *
+ * When `EMAIL_VERIFICATION_ENABLED` is disabled, the user is created already
+ * verified (`emailVerified: now`) and no token is stored nor email sent —
+ * the response carries `verificationDisabled: true` so the client can skip
+ * the /check-email detour and go straight to sign-in.
  */
 export async function POST(request: Request) {
   let body: RegisterBody;
@@ -95,9 +101,19 @@ export async function POST(request: Request) {
         email: normalizedEmail,
         name: trimmedName,
         password: hashedPassword,
+        // Verification disabled: mark verified up front so the account can
+        // sign in immediately and stays valid when verification is re-enabled.
+        ...(isEmailVerificationEnabled() ? {} : { emailVerified: new Date() }),
       },
       select: { id: true, email: true, name: true },
     });
+
+    if (!isEmailVerificationEnabled()) {
+      return NextResponse.json(
+        { success: true, user, verificationDisabled: true },
+        { status: 201 },
+      );
+    }
 
     // Single-use verification token (identifier = email, ~24h expiry).
     // Old tokens for this email are replaced so only the latest link works.
