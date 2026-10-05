@@ -4,6 +4,7 @@ import { MailCheck } from "lucide-react";
 import { auth } from "@/auth";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { ResendVerificationForm } from "@/components/auth/ResendVerificationForm";
+import { isEmailVerificationEnabled } from "@/lib/verification";
 
 export const metadata = {
   title: "Check your email — DevStash",
@@ -22,6 +23,11 @@ export default async function CheckEmailPage({ searchParams }: CheckEmailPagePro
   const session = await auth();
   if (session?.user) {
     redirect("/dashboard");
+  }
+  // Verification disabled: this page is meaningless — the account is already
+  // verified at register time, so send the user straight to sign-in.
+  if (!isEmailVerificationEnabled()) {
+    redirect("/sign-in?verified=1");
   }
   const params = await searchParams;
   const email = params.email?.trim() || "";

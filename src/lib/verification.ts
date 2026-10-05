@@ -10,6 +10,23 @@ import {
  * Kept DB-free so Vitest can cover them without Prisma mocks.
  */
 
+/**
+ * Kill-switch for the whole email verification system. Enabled unless
+ * `EMAIL_VERIFICATION_ENABLED` is explicitly set to "false", "0", or "no"
+ * (case-insensitive, trimmed) — e.g. while no Resend domain is verified and
+ * test mode can only deliver to the account-owner email.
+ *
+ * Defaults to enabled when unset so production stays secure. Takes the raw
+ * env value as an optional param (default: live `process.env`) so Vitest
+ * can cover it without mutating global state.
+ */
+export function isEmailVerificationEnabled(
+  rawValue: string | undefined = process.env.EMAIL_VERIFICATION_ENABLED,
+): boolean {
+  if (rawValue === undefined) return true;
+  return !["false", "0", "no"].includes(rawValue.trim().toLowerCase());
+}
+
 export function createVerificationToken(): string {
   return randomBytes(32).toString("hex");
 }

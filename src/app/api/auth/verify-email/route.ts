@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
-import { isVerificationTokenExpired } from "@/lib/verification";
+import {
+  isEmailVerificationEnabled,
+  isVerificationTokenExpired,
+} from "@/lib/verification";
 
 /**
  * GET /api/auth/verify-email?token=…
@@ -19,6 +22,15 @@ export async function GET(request: Request) {
   if (!token) {
     return NextResponse.json(
       { success: false, error: "Verification token is required" },
+      { status: 400 },
+    );
+  }
+
+  // Verification disabled: no tokens exist — fail fast with a clear message
+  // instead of the misleading "invalid or already used".
+  if (!isEmailVerificationEnabled()) {
+    return NextResponse.json(
+      { success: false, error: "Email verification is currently disabled" },
       { status: 400 },
     );
   }
