@@ -9,8 +9,6 @@ import { CollectionNav } from "@/components/dashboard/sidebar/CollectionNav";
 import { ItemTypeNav } from "@/components/dashboard/sidebar/ItemTypeNav";
 import { SidebarBrand } from "@/components/dashboard/sidebar/SidebarBrand";
 import { SidebarSectionHeader } from "@/components/dashboard/sidebar/SidebarSection";
-import { SidebarUser } from "@/components/dashboard/sidebar/SidebarUser";
-import type { TopBarUser } from "@/types/user";
 
 interface AppSidebarProps {
   collapsed?: boolean;
@@ -20,7 +18,6 @@ interface AppSidebarProps {
   itemTypes?: SidebarItemType[];
   favoriteCollections?: SidebarCollection[];
   recentCollections?: SidebarCollection[];
-  user?: TopBarUser | null;
 }
 
 export function AppSidebar({
@@ -31,7 +28,6 @@ export function AppSidebar({
   itemTypes = [],
   favoriteCollections = [],
   recentCollections = [],
-  user,
 }: AppSidebarProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(true);
 
@@ -58,8 +54,6 @@ export function AppSidebar({
           />
         )}
       </nav>
-
-      <SidebarUser user={user} collapsed={collapsed} onNavigate={onNavigate} />
     </div>
   );
 }

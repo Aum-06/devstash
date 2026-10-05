@@ -117,8 +117,14 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Every clickable item shows a pointer on hover. Tailwind v4's preflight
+     resets buttons to `cursor: default`, so this restores the expected
+     affordance; links are listed explicitly so a future reset can't
+     silently drop them. Disabled controls intentionally keep the
+     default cursor so they never look clickable. */
   button:not(:disabled),
-  [role="button"]:not(:disabled) {
+  [role="button"]:not(:disabled),
+  a[href] {
     cursor: pointer;
   }
 }

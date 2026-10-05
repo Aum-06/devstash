@@ -37,7 +37,7 @@ export function DashboardHeader({ userName }: DashboardHeaderProps) {
       </div>
       <Button
         type="button"
-        className="rounded-xl"
+        className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-500 font-semibold text-white shadow-lg shadow-purple-500/25 transition-all duration-200 hover:-translate-y-px hover:shadow-xl hover:shadow-purple-500/30 hover:brightness-110 disabled:opacity-70"
         disabled
         title="Coming soon"
         aria-label="New item (coming soon)"
