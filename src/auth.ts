@@ -1,9 +1,14 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import authConfig from "./auth.config";
+
+/** Thrown when a password login hits an unverified email — surfaced as `result.error === code` with `redirect: false`. */
+class UnverifiedEmailError extends CredentialsSignin {
+  code = "UnverifiedEmail";
+}
 
 // Full server-side config: Prisma adapter + JWT strategy.
 // `auth.config.ts` holds the edge-safe providers; this file adds DB access
@@ -46,7 +51,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const user = await prisma.user.findUnique({
           where: { email: email.trim().toLowerCase() },
-          select: { id: true, email: true, name: true, password: true },
+          select: { id: true, email: true, name: true, password: true, emailVerified: true },
         });
         // Same `null` for missing user and wrong password (no enumeration).
         if (!user?.password) {
@@ -56,6 +61,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const isValid = await bcrypt.compare(password, user.password);
         if (!isValid) {
           return null;
+        }
+
+        // Password accounts must click the Resend verification link first.
+        // (OAuth-only accounts have no password and never hit this gate.)
+        if (!user.emailVerified) {
+          throw new UnverifiedEmailError();
         }
 
         return { id: user.id, email: user.email, name: user.name };

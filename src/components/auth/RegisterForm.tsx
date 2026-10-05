@@ -54,12 +54,16 @@ export function RegisterForm() {
           confirmPassword,
         }),
       });
-      const data = (await response.json()) as { success: boolean; error?: string };
+      const data = (await response.json()) as { success: boolean; error?: string; emailSent?: boolean };
       if (!response.ok || !data.success) {
         setError(data.error || "Registration failed. Try again.");
         return;
       }
-      router.push("/sign-in?registered=1");
+      const params = new URLSearchParams({ email: trimmedEmail });
+      if (data.emailSent === false) {
+        params.set("emailError", "1");
+      }
+      router.push(`/check-email?${params.toString()}`);
     } catch {
       setError("Something went wrong. Try again.");
     } finally {

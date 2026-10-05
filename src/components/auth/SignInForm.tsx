@@ -23,14 +23,16 @@ function GitHubMark() {
 interface SignInFormProps {
   callbackUrl: string;
   registered?: boolean;
+  verified?: boolean;
 }
 
-export function SignInForm({ callbackUrl, registered }: SignInFormProps) {
+export function SignInForm({ callbackUrl, registered, verified }: SignInFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [pending, setPending] = useState(false);
   const [githubPending, setGithubPending] = useState(false);
 
@@ -46,6 +48,7 @@ export function SignInForm({ callbackUrl, registered }: SignInFormProps) {
       return;
     }
     setError(null);
+    setNeedsVerification(false);
     setPending(true);
     try {
       const result = await signIn("credentials", {
@@ -55,7 +58,12 @@ export function SignInForm({ callbackUrl, registered }: SignInFormProps) {
         callbackUrl,
       });
       if (!result || result.error) {
-        setError("Invalid email or password");
+        if (result?.error === "UnverifiedEmail" || /verif/i.test(result?.error ?? "")) {
+          setError("Please verify your email before signing in — check your inbox for the link.");
+          setNeedsVerification(true);
+        } else {
+          setError("Invalid email or password");
+        }
         return;
       }
       router.push(result.url || callbackUrl);
@@ -85,13 +93,23 @@ export function SignInForm({ callbackUrl, registered }: SignInFormProps) {
         <p className="text-sm text-muted-foreground">Sign in to pick up where you left off.</p>
       </div>
 
+      {verified && (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-sm text-emerald-300"
+        >
+          <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          Email verified — sign in with your credentials.
+        </p>
+      )}
+
       {registered && (
         <p
           role="status"
           className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-sm text-emerald-300"
         >
           <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          Account created — sign in with your new credentials.
+          Account created — check your email for the verification link, then sign in.
         </p>
       )}
 
@@ -152,7 +170,15 @@ export function SignInForm({ callbackUrl, registered }: SignInFormProps) {
         </div>
         {error && (
           <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
-            {error}
+            {error}{" "}
+            {needsVerification && (
+              <Link
+                href={email.trim() ? `/check-email?email=${encodeURIComponent(email.trim())}` : "/check-email"}
+                className="font-medium underline underline-offset-4"
+              >
+                Resend link
+              </Link>
+            )}
           </p>
         )}
         <Button type="submit" disabled={pending} className="h-10 w-full">
