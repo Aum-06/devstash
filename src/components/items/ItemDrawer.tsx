@@ -438,7 +438,7 @@ function ItemToolbar({
         <Star
           aria-hidden="true"
           fill={isFavorite ? FAVORITE_STAR_GOLD : "none"}
-          stroke={isFavorite ? FAVORITE_STAR_GOLD : undefined}
+          stroke={isFavorite ? FAVORITE_STAR_GOLD : "currentColor"}
           className={cn(!isFavorite && "text-foreground/70")}
         />
       </ToolbarButton>

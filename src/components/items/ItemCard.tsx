@@ -55,7 +55,7 @@ export function ItemCard({ item }: { item: DashboardItemWithType }) {
             <Star
               aria-hidden="true"
               fill={item.isFavorite ? FAVORITE_STAR_GOLD : "none"}
-              stroke={item.isFavorite ? FAVORITE_STAR_GOLD : undefined}
+              stroke={item.isFavorite ? FAVORITE_STAR_GOLD : "currentColor"}
               className={cn("size-5", !item.isFavorite && "text-muted-foreground")}
             />
             <span className="sr-only">{item.isFavorite ? "Favorite" : "Not favorite"}</span>
