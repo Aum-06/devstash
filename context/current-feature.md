@@ -2,15 +2,20 @@
 
 ## Status
 
-Not Started
+Completed — Unstarred star invisible (drawer + cards)
 
 ## Goals
 
-<!-- Goals and requirements -->
+Fix invisible star icon for unstarred items in the item drawer toolbar (and the same latent bug on cards):
+- Root cause: `stroke={isFavorite ? GOLD : undefined}` overrides Lucide's default `stroke="currentColor"` with nothing → `fill="none"` + no stroke = invisible SVG.
+- Change the unstarred fallback to `"currentColor"` so the outline inherits the `text-*` class color.
+- Files: `src/components/items/ItemDrawer.tsx`, `src/components/items/ItemCard.tsx`, `src/components/dashboard/RecentItemsSection.tsx`, `src/components/dashboard/PinnedSection.tsx` (one line each).
+- No behavior change for favorited (gold) stars. No migration, no new deps.
 
 ## Notes
 
-<!-- Any extra notes -->
+- Favorited stars (`fill`/`stroke` = `#fbbf24`) rendered fine; only `isFavorite: false` was affected.
+- Verified: `lint + tsc` clean, `npm run test` 107/107 pass, `npm run build` clean, browser check on live dev server (drawer opened on unstarred "Lucide Icons" item — toolbar star renders `stroke="currentColor"`, 16×16, visible; all 9 unstarred card stars `stroke="currentColor"`; 0 console errors).
 
 ## History
 
