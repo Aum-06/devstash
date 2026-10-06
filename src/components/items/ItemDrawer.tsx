@@ -24,10 +24,21 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-import { updateItem as updateItemAction, updateItemFlag as updateItemFlagAction } from "@/actions/items";
+import { deleteItem as deleteItemAction, updateItem as updateItemAction, updateItemFlag as updateItemFlagAction } from "@/actions/items";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { toast as sonnerToast } from "sonner";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   FAVORITE_STAR_GOLD,
@@ -141,6 +152,13 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
     cacheRef.current.set(item.id, item);
     setDetail((current) => (current?.id === item.id ? item : current));
   }, []);
+
+  const deleteDetail = useCallback((id: string) => {
+    cacheRef.current.delete(id);
+    requestRef.current += 1;
+    setSelection((current) => (current?.id === id ? null : current));
+    setDetail((current) => (current?.id === id ? null : current));
+  }, []);
   useEffect(() => {
     if (!selection) return;
     const cached = cacheRef.current.get(selection.id);
@@ -179,6 +197,7 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
           onClose={closeItem}
           onRetry={retry}
           onSaved={updateDetail}
+          onDeleted={deleteDetail}
         />
       )}
     </ItemDrawerContext.Provider>
@@ -221,6 +240,7 @@ function ItemDrawerSheet({
   onClose,
   onRetry,
   onSaved,
+  onDeleted,
 }: {
   selection: DrawerSelection;
   detail: ItemDetail | null;
@@ -228,6 +248,7 @@ function ItemDrawerSheet({
   onClose: () => void;
   onRetry: () => void;
   onSaved: (item: ItemDetail) => void;
+  onDeleted: (id: string) => void;
 }) {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
@@ -236,6 +257,8 @@ function ItemDrawerSheet({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [toggling, setToggling] = useState<ItemFlagField | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<{ kind: "success" | "error"; message: string } | null>(
     null,
   );
@@ -359,6 +382,34 @@ function ItemDrawerSheet({
     void persistFlag(field, !detail[field]);
   };
 
+  const handleDeleteConfirm = (): void => {
+    if (!detail || deleting) return;
+    const deletedId = detail.id;
+    setDeleting(true);
+    void (async () => {
+      try {
+        const result = await deleteItemAction(deletedId);
+        if (result.success) {
+          // Global toast survives the drawer unmount below; the drawer-local
+          // toast would disappear with the sheet, so it isn't used here.
+          sonnerToast.success("Item deleted");
+          onDeleted(deletedId);
+          router.refresh();
+        } else {
+          const message = result.error ?? "Couldn't delete item";
+          setDeleteOpen(false);
+          setToast({ kind: "error", message });
+        }
+      } catch (error) {
+        logger.error("Item drawer delete failed", error);
+        setDeleteOpen(false);
+        setToast({ kind: "error", message: "Couldn't delete item" });
+      } finally {
+        setDeleting(false);
+      }
+    })();
+  };
+
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="gap-0 p-0 sm:max-w-md">
@@ -386,6 +437,7 @@ function ItemDrawerSheet({
               onEdit={detail ? startEditing : undefined}
               onToggleFavorite={detail ? () => handleToggleFlag("isFavorite") : undefined}
               onTogglePin={detail ? () => handleToggleFlag("isPinned") : undefined}
+              onDelete={detail ? () => setDeleteOpen(true) : undefined}
               toggling={toggling}
             />
           )}
@@ -426,6 +478,36 @@ function ItemDrawerSheet({
           )}
         </div>
         {toast && <DrawerToast toast={toast} />}
+        <AlertDialog
+          open={deleteOpen}
+          onOpenChange={(open) => {
+            if (!deleting) setDeleteOpen(open);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete item?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {`"${detail?.title ?? "This item"}" will be permanently deleted. This action cannot be undone.`}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={deleting}
+                onClick={(event) => {
+                  // Keep the dialog open during the async delete — success
+                  // unmounts the whole sheet, failure shows a drawer toast.
+                  event.preventDefault();
+                  handleDeleteConfirm();
+                }}
+              >
+                {deleting ? "Deleting…" : "Delete"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </SheetContent>
     </Sheet>
   );
@@ -840,6 +922,7 @@ function ItemToolbar({
   onEdit,
   onToggleFavorite,
   onTogglePin,
+  onDelete,
   toggling,
 }: {
   isFavorite: boolean;
@@ -848,6 +931,7 @@ function ItemToolbar({
   onEdit?: () => void;
   onToggleFavorite?: () => void;
   onTogglePin?: () => void;
+  onDelete?: () => void;
   toggling?: ItemFlagField | null;
 }) {
   const [copied, setCopied] = useState(false);
@@ -939,13 +1023,23 @@ function ItemToolbar({
           <Pencil aria-hidden="true" className="text-foreground/70" />
         </ToolbarButton>
       )}
-      <ToolbarButton
-        label="Delete item (coming soon)"
-        upcoming
-        className="ml-auto hover:text-red-400"
-      >
-        <Trash2 aria-hidden="true" className="text-red-400/80" />
-      </ToolbarButton>
+      {onDelete ? (
+        <ToolbarButton
+          label="Delete item"
+          onClick={onDelete}
+          className="ml-auto hover:text-red-400"
+        >
+          <Trash2 aria-hidden="true" className="text-red-400/80" />
+        </ToolbarButton>
+      ) : (
+        <ToolbarButton
+          label="Delete item (coming soon)"
+          upcoming
+          className="ml-auto hover:text-red-400"
+        >
+          <Trash2 aria-hidden="true" className="text-red-400/80" />
+        </ToolbarButton>
+      )}
     </div>
   );
 }

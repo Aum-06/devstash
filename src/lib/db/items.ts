@@ -385,3 +385,42 @@ export async function updateItem(
     throw error;
   }
 }
+
+/**
+ * Delete one item (per-user scoped). Returns `null` when the item doesn't
+ * exist or belongs to someone else. Join rows in `ItemCollection` cascade
+ * automatically (`onDelete: Cascade`) — no extra cleanup needed. Unlike the
+ * read helpers above, DB failures throw — the server action maps them to a
+ * generic error instead of conflating them with "not found".
+ */
+export async function deleteItem(
+  userId: string,
+  itemId: string,
+): Promise<{ id: string } | null> {
+  const existing = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { id: true },
+  });
+  if (!existing) return null;
+
+  try {
+    const deleted = await prisma.item.delete({
+      where: { id: itemId },
+      select: { id: true },
+    });
+    return deleted;
+  } catch (error) {
+    // P2025: deleted between the ownership check and the delete — same as
+    // not found. Everything else bubbles to the server action's generic error.
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code: unknown }).code === "P2025"
+    ) {
+      return null;
+    }
+    logger.error("[db] deleteItem failed", error);
+    throw error;
+  }
+}
