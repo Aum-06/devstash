@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { sendVerificationEmail } from "@/lib/email";
 import {
   createVerificationToken,
@@ -55,6 +56,14 @@ export async function POST(request: Request) {
   }
 
   try {
+    // Upstash rate limit: 3 resends/15min per IP + email (fails open when
+    // unconfigured). Runs before the user lookup so missing accounts count
+    // too (no enumeration beyond what register's 409 already reveals).
+    const limited = await enforceRateLimit(request, "resendVerification", {
+      email: normalizedEmail,
+    });
+    if (limited) return limited;
+
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
       select: { id: true, emailVerified: true, password: true },
@@ -95,7 +104,10 @@ export async function POST(request: Request) {
           error: `Please wait ${retryAfterSeconds} seconds before requesting another email`,
           retryAfterSeconds,
         },
-        { status: 429 },
+        {
+          status: 429,
+          headers: { "Retry-After": String(retryAfterSeconds) },
+        },
       );
     }
 

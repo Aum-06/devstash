@@ -59,7 +59,13 @@ export function SignInForm({ callbackUrl, registered, verified, reset }: SignInF
         callbackUrl,
       });
       if (!result || result.error) {
-        if (result?.error === "UnverifiedEmail" || /verif/i.test(result?.error ?? "")) {
+        // NOTE: Auth.js puts the error class name in `error`
+        // ("CredentialsSignin") and our custom code in `code`
+        // (?error=CredentialsSignin&code=RateLimited), so match on `code`.
+        const errorCode = result?.code ?? result?.error;
+        if (errorCode === "RateLimited") {
+          setError("Too many sign-in attempts. Please try again in a few minutes.");
+        } else if (errorCode === "UnverifiedEmail" || /verif/i.test(result?.error ?? "") || /verif/i.test(result?.code ?? "")) {
           setError("Please verify your email before signing in — check your inbox for the link.");
           setNeedsVerification(true);
         } else {

@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { BCRYPT_ROUNDS } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   isVerificationTokenExpired,
   passwordResetEmailFromIdentifier,
@@ -63,6 +64,12 @@ export async function POST(request: Request) {
   }
 
   try {
+    // Upstash rate limit: 5 attempts/15min per IP (fails open when
+    // unconfigured). Runs before the token lookup so invalid-token probes
+    // count too.
+    const limited = await enforceRateLimit(request, "resetPassword");
+    if (limited) return limited;
+
     // NOTE: no interactive `$transaction` here on purpose — same reason as
     // verify-email (Neon pooler, pgbouncer transaction mode → P2028).
     // Atomicity comes from the conditional `deleteMany` below.
