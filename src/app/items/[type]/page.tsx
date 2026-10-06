@@ -1,9 +1,10 @@
 import { notFound, redirect } from "next/navigation";
-import { Code } from "lucide-react";
+import { Code, Plus } from "lucide-react";
 
 import { auth } from "@/auth";
 import { ItemCard } from "@/components/items/ItemCard";
 import { ItemCardDrawerTrigger } from "@/components/items/ItemCardDrawerTrigger";
+import { ItemCreateButton } from "@/components/items/ItemCreateDialog";
 import { Card, CardContent, CardDescription } from "@/components/ui/card";
 import {
   ITEM_TYPE_ICONS,
@@ -13,6 +14,7 @@ import {
 import { getItemTypeByParam, normalizeItemTypeParam } from "@/lib/db/item-types";
 import { getItemsByType } from "@/lib/db/items";
 import { sanitizeColor } from "@/lib/constants";
+import { isCreatableItemType } from "@/lib/item-create";
 
 export const dynamic = "force-dynamic";
 
@@ -88,6 +90,12 @@ export default async function ItemsByTypePage({ params }: ItemsByTypePageProps) 
             <TypeIcon icon={itemType.icon} className="mx-auto size-6 text-muted-foreground" />
             <p className="mt-3 text-sm font-medium">No {pluralLower} yet</p>
             <CardDescription className="mt-1">Create your first {singularLower} to get started.</CardDescription>
+            {isCreatableItemType(itemType.name) && (
+              <ItemCreateButton defaultType={itemType.name} className="mt-4">
+                <Plus aria-hidden="true" />
+                New {singularLower}
+              </ItemCreateButton>
+            )}
           </CardContent>
         </Card>
       ) : (

@@ -1,15 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteItem, toDashboardItem, toItemDetail } from "./items";
+import { createItem, deleteItem, toDashboardItem, toItemDetail } from "./items";
 
 const mocks = vi.hoisted(() => ({
   itemFindFirst: vi.fn(),
   itemDelete: vi.fn(),
+  itemCreate: vi.fn(),
+  itemTypeFindFirst: vi.fn(),
   loggerError: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    item: { findFirst: mocks.itemFindFirst, delete: mocks.itemDelete },
+    item: {
+      findFirst: mocks.itemFindFirst,
+      delete: mocks.itemDelete,
+      create: mocks.itemCreate,
+    },
+    itemType: { findFirst: mocks.itemTypeFindFirst },
   },
 }));
 
@@ -134,6 +141,132 @@ describe("toItemDetail", () => {
     });
     expect(result.url).toBe("https://example.com");
     expect(result.contentType).toBe("URL");
+  });
+});
+
+describe("createItem", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const createdRow = {
+    id: "item1",
+    title: "My snippet",
+    description: null,
+    content: "console.log(1)",
+    contentType: "TEXT",
+    url: null,
+    fileUrl: null,
+    fileName: null,
+    fileSize: null,
+    language: "typescript",
+    isPinned: false,
+    isFavorite: false,
+    createdAt: new Date("2026-09-18T10:00:00Z"),
+    updatedAt: new Date("2026-09-18T12:00:00Z"),
+    itemType: { id: "t1", name: "snippet", icon: "Code", color: "#3b82f6" },
+    collections: [],
+    tags: [{ id: "g1", name: "react" }],
+  };
+
+  it("creates a TEXT item scoped to the user with connectOrCreate tags", async () => {
+    mocks.itemTypeFindFirst.mockResolvedValue({ id: "t1" });
+    mocks.itemCreate.mockResolvedValue(createdRow);
+
+    const result = await createItem("user1", {
+      itemType: "snippet",
+      title: "My snippet",
+      description: null,
+      content: "console.log(1)",
+      url: null,
+      language: "typescript",
+      tags: ["react"],
+    });
+
+    expect(mocks.itemTypeFindFirst).toHaveBeenCalledWith({
+      where: { name: "snippet", OR: [{ userId: null }, { userId: "user1" }] },
+      select: { id: true },
+    });
+    const createArg = mocks.itemCreate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(createArg.data).toMatchObject({
+      userId: "user1",
+      itemTypeId: "t1",
+      title: "My snippet",
+      contentType: "TEXT",
+      tags: {
+        connectOrCreate: [{ where: { name: "react" }, create: { name: "react" } }],
+      },
+    });
+    expect(result?.id).toBe("item1");
+    expect(result?.tags).toEqual([{ id: "g1", name: "react" }]);
+  });
+
+  it("stores links as URL content type", async () => {
+    mocks.itemTypeFindFirst.mockResolvedValue({ id: "t7" });
+    mocks.itemCreate.mockResolvedValue({
+      ...createdRow,
+      content: null,
+      contentType: "URL",
+      url: "https://example.com",
+      language: null,
+      itemType: { id: "t7", name: "link", icon: "Link", color: "#10b981" },
+    });
+
+    const result = await createItem("user1", {
+      itemType: "link",
+      title: "Docs",
+      description: null,
+      content: null,
+      url: "https://example.com",
+      language: null,
+      tags: [],
+    });
+
+    const createArg = mocks.itemCreate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(createArg.data).toMatchObject({
+      contentType: "URL",
+      url: "https://example.com",
+    });
+    expect(result?.contentType).toBe("URL");
+  });
+
+  it("returns null without creating when the type does not resolve", async () => {
+    mocks.itemTypeFindFirst.mockResolvedValue(null);
+
+    const result = await createItem("user1", {
+      itemType: "snippet",
+      title: "My snippet",
+      description: null,
+      content: "console.log(1)",
+      url: null,
+      language: null,
+      tags: [],
+    });
+
+    expect(result).toBeNull();
+    expect(mocks.itemCreate).not.toHaveBeenCalled();
+  });
+
+  it("throws DB errors so the action can map them to a generic message", async () => {
+    mocks.itemTypeFindFirst.mockResolvedValue({ id: "t1" });
+    mocks.itemCreate.mockRejectedValue(new Error("pooler hiccup"));
+
+    await expect(
+      createItem("user1", {
+        itemType: "snippet",
+        title: "My snippet",
+        description: null,
+        content: "console.log(1)",
+        url: null,
+        language: null,
+        tags: [],
+      }),
+    ).rejects.toThrow("pooler hiccup");
+    expect(mocks.loggerError).toHaveBeenCalled();
   });
 });
 
