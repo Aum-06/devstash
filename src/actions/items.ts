@@ -2,6 +2,7 @@
 
 import { auth } from "@/auth";
 import {
+  deleteItem as deleteItemQuery,
   setItemFlag as setItemFlagQuery,
   updateItem as updateItemQuery,
   type ItemDetail,
@@ -16,6 +17,11 @@ import { logger } from "@/lib/logger";
 export interface UpdateItemResult {
   success: boolean;
   data?: ItemDetail;
+  error?: string;
+}
+
+export interface DeleteItemResult {
+  success: boolean;
   error?: string;
 }
 
@@ -96,5 +102,33 @@ export async function updateItemFlag(
   } catch (error) {
     logger.error("updateItemFlag action failed", error);
     return { success: false, error: "Couldn't update item" };
+  }
+}
+
+/**
+ * Delete one item from the drawer delete confirmation. Same guards as the
+ * update actions: session required and per-user ownership enforced in the
+ * query (`null` → "Item not found", no enumeration). No input to validate —
+ * deletion is unconditional once confirmed.
+ */
+export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { success: false, error: "Not authenticated" };
+  }
+  if (!itemId) {
+    return { success: false, error: "Item id is required" };
+  }
+
+  try {
+    const deleted = await deleteItemQuery(userId, itemId);
+    if (!deleted) {
+      return { success: false, error: "Item not found" };
+    }
+    return { success: true };
+  } catch (error) {
+    logger.error("deleteItem action failed", error);
+    return { success: false, error: "Couldn't delete item" };
   }
 }

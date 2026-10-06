@@ -1,5 +1,25 @@
-import { describe, it, expect } from "vitest";
-import { toDashboardItem, toItemDetail } from "./items";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteItem, toDashboardItem, toItemDetail } from "./items";
+
+const mocks = vi.hoisted(() => ({
+  itemFindFirst: vi.fn(),
+  itemDelete: vi.fn(),
+  loggerError: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    item: { findFirst: mocks.itemFindFirst, delete: mocks.itemDelete },
+  },
+}));
+
+vi.mock("@/lib/logger", () => ({
+  logger: {
+    error: mocks.loggerError,
+    warn: vi.fn(),
+    info: vi.fn(),
+  },
+}));
 
 describe("toDashboardItem", () => {
   it("maps item with collectionName from first ordered collection", () => {
@@ -114,5 +134,54 @@ describe("toItemDetail", () => {
     });
     expect(result.url).toBe("https://example.com");
     expect(result.contentType).toBe("URL");
+  });
+});
+
+describe("deleteItem", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("deletes the item and returns its id when it belongs to the user", async () => {
+    mocks.itemFindFirst.mockResolvedValue({ id: "item1" });
+    mocks.itemDelete.mockResolvedValue({ id: "item1" });
+
+    const result = await deleteItem("user1", "item1");
+
+    expect(result).toEqual({ id: "item1" });
+    expect(mocks.itemFindFirst).toHaveBeenCalledWith({
+      where: { id: "item1", userId: "user1" },
+      select: { id: true },
+    });
+    expect(mocks.itemDelete).toHaveBeenCalledWith({
+      where: { id: "item1" },
+      select: { id: true },
+    });
+  });
+
+  it("returns null without deleting when the item is missing or belongs to someone else", async () => {
+    mocks.itemFindFirst.mockResolvedValue(null);
+
+    const result = await deleteItem("user1", "not-mine");
+
+    expect(result).toBeNull();
+    expect(mocks.itemDelete).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the item vanishes between the ownership check and the delete (P2025)", async () => {
+    mocks.itemFindFirst.mockResolvedValue({ id: "item1" });
+    mocks.itemDelete.mockRejectedValue({ code: "P2025" });
+
+    const result = await deleteItem("user1", "item1");
+
+    expect(result).toBeNull();
+  });
+
+  it("throws other DB errors so the action can map them to a generic message", async () => {
+    mocks.itemFindFirst.mockResolvedValue({ id: "item1" });
+    mocks.itemDelete.mockRejectedValue(new Error("pooler hiccup"));
+
+    await expect(deleteItem("user1", "item1")).rejects.toThrow("pooler hiccup");
+    expect(mocks.loggerError).toHaveBeenCalled();
   });
 });
