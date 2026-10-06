@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { ItemCreateButton } from "@/components/items/ItemCreateDialog";
 import { GREETING_HOURS } from "@/lib/constants";
 
 function greetingForHour(hour: number): string {
@@ -35,17 +35,12 @@ export function DashboardHeader({ userName }: DashboardHeaderProps) {
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">Your developer knowledge, right where you left it.</p>
       </div>
-      <Button
-        type="button"
+      <ItemCreateButton
         className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-500 font-semibold text-white shadow-lg shadow-purple-500/25 transition-all duration-200 hover:-translate-y-px hover:shadow-xl hover:shadow-purple-500/30 hover:brightness-110 disabled:opacity-70"
-        disabled
-        title="Coming soon"
-        aria-label="New item (coming soon)"
       >
         <Plus aria-hidden="true" />
         New item
-        <ChevronDown aria-hidden="true" />
-      </Button>
+      </ItemCreateButton>
     </div>
   );
 }

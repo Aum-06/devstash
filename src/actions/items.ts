@@ -2,17 +2,25 @@
 
 import { auth } from "@/auth";
 import {
+  createItem as createItemQuery,
   deleteItem as deleteItemQuery,
   setItemFlag as setItemFlagQuery,
   updateItem as updateItemQuery,
   type ItemDetail,
 } from "@/lib/db/items";
+import { createItemSchema } from "@/lib/item-create";
 import {
   formatValidationError,
   updateItemFlagSchema,
   updateItemSchema,
 } from "@/lib/item-update";
 import { logger } from "@/lib/logger";
+
+export interface CreateItemResult {
+  success: boolean;
+  data?: ItemDetail;
+  error?: string;
+}
 
 export interface UpdateItemResult {
   success: boolean;
@@ -102,6 +110,36 @@ export async function updateItemFlag(
   } catch (error) {
     logger.error("updateItemFlag action failed", error);
     return { success: false, error: "Couldn't update item" };
+  }
+}
+
+/**
+ * Create one item from the new-item dialog. Validates with Zod (source of
+ * truth), requires a session, and resolves the type to the viewer's own
+ * rows — system types are shared, custom rows stay per-user. Returns the
+ * created `ItemDetail` so callers refresh without refetching.
+ */
+export async function createItem(input: unknown): Promise<CreateItemResult> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { success: false, error: "Not authenticated" };
+  }
+
+  const parsed = createItemSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatValidationError(parsed.error) };
+  }
+
+  try {
+    const created = await createItemQuery(userId, parsed.data);
+    if (!created) {
+      return { success: false, error: "Item type not found" };
+    }
+    return { success: true, data: created };
+  } catch (error) {
+    logger.error("createItem action failed", error);
+    return { success: false, error: "Couldn't create item" };
   }
 }
 

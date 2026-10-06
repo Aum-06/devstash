@@ -3,6 +3,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { DASHBOARD_LIMITS, ITEM_LIST_LIMIT } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import type { CreateItemInput } from "@/lib/item-create";
 import type { UpdateItemInput } from "@/lib/item-update";
 
 export interface DashboardItemTypeInfo {
@@ -382,6 +383,68 @@ export async function updateItem(
       return null;
     }
     logger.error("[db] updateItem failed", error);
+    throw error;
+  }
+}
+
+/**
+ * Create one item for a user. Resolves the `itemType` name to the system
+ * row (or the viewer's own custom row) the same way the list page does —
+ * returns `null` when nothing matches instead of writing an orphan.
+ * Links store `URL` + `url`, every other creatable type stores `TEXT` +
+ * `content`. Tags are connected-or-created (`Tag.name` is globally unique).
+ * Returns the created `ItemDetail` so callers refresh without a second
+ * fetch. DB failures throw — the server action maps them to a generic error.
+ */
+export async function createItem(
+  userId: string,
+  data: CreateItemInput,
+): Promise<ItemDetail | null> {
+  const itemType = await prisma.itemType.findFirst({
+    where: { name: data.itemType, OR: [{ userId: null }, { userId }] },
+    select: { id: true },
+  });
+  if (!itemType) return null;
+
+  try {
+    const item = await prisma.item.create({
+      data: {
+        userId,
+        itemTypeId: itemType.id,
+        title: data.title,
+        description: data.description,
+        contentType: data.itemType === "link" ? "URL" : "TEXT",
+        content: data.content,
+        url: data.url,
+        language: data.language,
+        tags: {
+          connectOrCreate: data.tags.map((name) => ({
+            where: { name },
+            create: { name },
+          })),
+        },
+      },
+      include: {
+        itemType: {
+          select: { id: true, name: true, icon: true, color: true },
+        },
+        collections: {
+          select: {
+            collection: {
+              select: { id: true, name: true },
+            },
+          },
+          orderBy: { collection: { name: "asc" } },
+        },
+        tags: {
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        },
+      },
+    });
+    return toItemDetail(item);
+  } catch (error) {
+    logger.error("[db] createItem failed", error);
     throw error;
   }
 }
