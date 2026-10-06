@@ -3,6 +3,7 @@ import { Code } from "lucide-react";
 
 import { auth } from "@/auth";
 import { ItemCard } from "@/components/items/ItemCard";
+import { ItemCardDrawerTrigger } from "@/components/items/ItemCardDrawerTrigger";
 import { Card, CardContent, CardDescription } from "@/components/ui/card";
 import {
   ITEM_TYPE_ICONS,
@@ -92,7 +93,9 @@ export default async function ItemsByTypePage({ params }: ItemsByTypePageProps) 
       ) : (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {items.map((item) => (
-            <ItemCard key={item.id} item={item} />
+            <ItemCardDrawerTrigger key={item.id} item={item}>
+              <ItemCard item={item} />
+            </ItemCardDrawerTrigger>
           ))}
         </div>
       )}
