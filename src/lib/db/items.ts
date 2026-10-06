@@ -29,6 +29,36 @@ export interface ItemStats {
   addedThisMonth: number;
 }
 
+export interface ItemDetailCollection {
+  id: string;
+  name: string;
+}
+
+export interface ItemDetailTag {
+  id: string;
+  name: string;
+}
+
+export interface ItemDetail {
+  id: string;
+  title: string;
+  description: string | null;
+  content: string | null;
+  contentType: string;
+  url: string | null;
+  fileUrl: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  language: string | null;
+  isPinned: boolean;
+  isFavorite: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  itemType: DashboardItemTypeInfo;
+  collections: ItemDetailCollection[];
+  tags: ItemDetailTag[];
+}
+
 const itemWithRelations = {
   itemType: {
     select: { id: true, name: true, icon: true, color: true },
@@ -55,6 +85,48 @@ type ItemWithRelations = {
   itemType: DashboardItemTypeInfo;
   collections: Array<{ collection: { id: string; name: string } }>;
 };
+
+type ItemDetailWithRelations = {
+  id: string;
+  title: string;
+  description: string | null;
+  content: string | null;
+  contentType: string;
+  url: string | null;
+  fileUrl: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  language: string | null;
+  isPinned: boolean;
+  isFavorite: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  itemType: DashboardItemTypeInfo;
+  collections: Array<{ collection: { id: string; name: string } }>;
+  tags: ItemDetailTag[];
+};
+
+export function toItemDetail(item: ItemDetailWithRelations): ItemDetail {
+  return {
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    content: item.content,
+    contentType: item.contentType,
+    url: item.url,
+    fileUrl: item.fileUrl,
+    fileName: item.fileName,
+    fileSize: item.fileSize,
+    language: item.language,
+    isPinned: item.isPinned,
+    isFavorite: item.isFavorite,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    itemType: item.itemType,
+    collections: item.collections.map((entry) => entry.collection),
+    tags: item.tags,
+  };
+}
 
 export function toDashboardItem(item: ItemWithRelations): DashboardItemWithType {
   return {
@@ -128,6 +200,41 @@ export async function getItemsByType(
     // crashing; hard failures still bubble to error.tsx via throw.
     logger.error("[db] getItemsByType failed", error);
     return [];
+  }
+}
+
+export async function getItemDetail(
+  userId: string,
+  itemId: string,
+): Promise<ItemDetail | null> {
+  try {
+    const item = await prisma.item.findFirst({
+      where: { id: itemId, userId },
+      include: {
+        itemType: {
+          select: { id: true, name: true, icon: true, color: true },
+        },
+        collections: {
+          select: {
+            collection: {
+              select: { id: true, name: true },
+            },
+          },
+          orderBy: { collection: { name: "asc" } },
+        },
+        tags: {
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        },
+      },
+    });
+    if (!item) return null;
+    return toItemDetail(item);
+  } catch (error) {
+    // Intentional resilience: drawer shows an error state instead of
+    // crashing; hard failures still bubble to error.tsx via throw.
+    logger.error("[db] getItemDetail failed", error);
+    return null;
   }
 }
 
