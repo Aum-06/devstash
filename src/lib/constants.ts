@@ -26,6 +26,15 @@ export const PASSWORD_RESET_TOKEN_EXPIRY_HOURS = 1 as const;
 export const PASSWORD_RESET_REQUEST_COOLDOWN_SECONDS = 60 as const;
 export const PASSWORD_RESET_TOKEN_PREFIX = "password-reset:" as const;
 
+/** Upstash rate limits for auth endpoints — sliding window (see `src/lib/rate-limit.ts`). */
+export const RATE_LIMITS = {
+  login: { maxRequests: 5, window: "15 m" },
+  register: { maxRequests: 3, window: "1 h" },
+  forgotPassword: { maxRequests: 3, window: "1 h" },
+  resetPassword: { maxRequests: 5, window: "15 m" },
+  resendVerification: { maxRequests: 3, window: "15 m" },
+} as const;
+
 export const GREETING_HOURS = {
   morningEnd: 12,
   afternoonEnd: 18,

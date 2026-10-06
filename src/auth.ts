@@ -3,12 +3,26 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
+import {
+  checkLoginRateLimit,
+  getClientIpFromHeaders,
+} from "@/lib/rate-limit";
 import { isEmailVerificationEnabled } from "@/lib/verification";
 import authConfig from "./auth.config";
 
 /** Thrown when a password login hits an unverified email — surfaced as `result.error === code` with `redirect: false`. */
 class UnverifiedEmailError extends CredentialsSignin {
   code = "UnverifiedEmail";
+}
+
+/**
+ * Thrown when the login rate limit is exceeded (5 attempts/15min per IP +
+ * email via Upstash, fails open when unconfigured). Surfaced to the client
+ * as `result.error === "RateLimited"` so `SignInForm` can show a friendly
+ * retry message.
+ */
+class RateLimitedError extends CredentialsSignin {
+  code = "RateLimited";
 }
 
 // Full server-side config: Prisma adapter + JWT strategy.
@@ -43,15 +57,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      authorize: async (credentials) => {
+      authorize: async (credentials, req) => {
         const email = credentials?.email;
         const password = credentials?.password;
         if (typeof email !== "string" || typeof password !== "string") {
           return null;
         }
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // Upstash rate limit: 5 attempts/15min per IP + email (fails open
+        // when unconfigured). Runs before the DB lookup so unknown-account
+        // probes count too. `req` carries the edge/Node request headers.
+        try {
+          const headers =
+            req instanceof Request
+              ? req.headers
+              : ((req as { headers?: Headers })?.headers ?? null);
+          const ip = headers ? getClientIpFromHeaders(headers) : "unknown";
+          const { success } = await checkLoginRateLimit(ip, normalizedEmail);
+          if (!success) throw new RateLimitedError();
+        } catch (error) {
+          if (error instanceof RateLimitedError) throw error;
+          // Fail open: header/limiter issues must never block sign-in.
+        }
 
         const user = await prisma.user.findUnique({
-          where: { email: email.trim().toLowerCase() },
+          where: { email: normalizedEmail },
           select: { id: true, email: true, name: true, password: true, emailVerified: true },
         });
         // Same `null` for missing user and wrong password (no enumeration).

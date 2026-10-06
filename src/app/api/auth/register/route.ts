@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { BCRYPT_ROUNDS } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { sendVerificationEmail } from "@/lib/email";
 import {
   createVerificationToken,
@@ -82,6 +83,10 @@ export async function POST(request: Request) {
   const normalizedEmail = email.trim().toLowerCase();
   const trimmedName =
     typeof name === "string" && name.trim() ? name.trim() : null;
+
+  // Upstash rate limit: 3 registrations/hour per IP (fails open when unconfigured).
+  const limited = await enforceRateLimit(request, "register");
+  if (limited) return limited;
 
   try {
     const existing = await prisma.user.findUnique({
