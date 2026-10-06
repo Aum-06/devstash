@@ -3,6 +3,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { DASHBOARD_LIMITS, ITEM_LIST_LIMIT } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import type { UpdateItemInput } from "@/lib/item-update";
 
 export interface DashboardItemTypeInfo {
   id: string;
@@ -238,6 +239,64 @@ export async function getItemDetail(
   }
 }
 
+/**
+ * Set one flag (`isFavorite` / `isPinned`) on an item (per-user scoped).
+ * Set semantics (not toggle) so the write is idempotent. Returns `null`
+ * when the item doesn't exist or belongs to someone else, otherwise the
+ * updated `ItemDetail` so the drawer refreshes without a second fetch.
+ * DB failures throw — the server action maps them to a generic error.
+ */
+export async function setItemFlag(
+  userId: string,
+  itemId: string,
+  field: "isFavorite" | "isPinned",
+  value: boolean,
+): Promise<ItemDetail | null> {
+  const existing = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { id: true },
+  });
+  if (!existing) return null;
+
+  try {
+    const item = await prisma.item.update({
+      where: { id: itemId },
+      data: field === "isFavorite" ? { isFavorite: value } : { isPinned: value },
+      include: {
+        itemType: {
+          select: { id: true, name: true, icon: true, color: true },
+        },
+        collections: {
+          select: {
+            collection: {
+              select: { id: true, name: true },
+            },
+          },
+          orderBy: { collection: { name: "asc" } },
+        },
+        tags: {
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        },
+      },
+    });
+    return toItemDetail(item);
+  } catch (error) {
+    // P2025: deleted between the ownership check and the update — same as
+    // not found. Everything else bubbles to the server action's generic error.
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code: unknown }).code === "P2025"
+    ) {
+      return null;
+    }
+    logger.error("[db] setItemFlag failed", error);
+    throw error;
+  }
+}
+
 export const getItemStats = cache(async (userId: string): Promise<ItemStats> => {
   try {
     const now = new Date();
@@ -254,3 +313,75 @@ export const getItemStats = cache(async (userId: string): Promise<ItemStats> => 
     return { total: 0, pinned: 0, addedThisMonth: 0 };
   }
 });
+
+/**
+ * Update one item (per-user scoped). Returns `null` when the item doesn't
+ * exist or belongs to someone else. Tags are replaced wholesale: all
+ * existing links are disconnected and the new names are connected-or-created
+ * (`Tag.name` is globally unique). Returns the updated `ItemDetail` so the
+ * drawer can refresh without a second fetch. Unlike the read helpers above,
+ * DB failures throw — the server action maps them to a generic error instead
+ * of conflating them with "not found".
+ */
+export async function updateItem(
+  userId: string,
+  itemId: string,
+  data: UpdateItemInput,
+): Promise<ItemDetail | null> {
+  const existing = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { id: true },
+  });
+  if (!existing) return null;
+
+  try {
+    const item = await prisma.item.update({
+      where: { id: itemId },
+      data: {
+        title: data.title,
+        description: data.description,
+        content: data.content,
+        url: data.url,
+        language: data.language,
+        tags: {
+          set: [],
+          connectOrCreate: data.tags.map((name) => ({
+            where: { name },
+            create: { name },
+          })),
+        },
+      },
+      include: {
+        itemType: {
+          select: { id: true, name: true, icon: true, color: true },
+        },
+        collections: {
+          select: {
+            collection: {
+              select: { id: true, name: true },
+            },
+          },
+          orderBy: { collection: { name: "asc" } },
+        },
+        tags: {
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        },
+      },
+    });
+    return toItemDetail(item);
+  } catch (error) {
+    // P2025: deleted between the ownership check and the update — same as
+    // not found. Everything else bubbles to the server action's generic error.
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code: unknown }).code === "P2025"
+    ) {
+      return null;
+    }
+    logger.error("[db] updateItem failed", error);
+    throw error;
+  }
+}

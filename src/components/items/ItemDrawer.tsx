@@ -20,10 +20,14 @@ import {
   Pin,
   Star,
   Trash2,
+  X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
+import { updateItem as updateItemAction, updateItemFlag as updateItemFlagAction } from "@/actions/items";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   FAVORITE_STAR_GOLD,
@@ -34,6 +38,16 @@ import {
 } from "@/components/dashboard/dashboard-helpers";
 import { sanitizeColor } from "@/lib/constants";
 import type { DashboardItemWithType, ItemDetail } from "@/lib/db/items";
+import {
+  formatTagsForInput,
+  isValidHttpUrl,
+  parseTagsInput,
+  showsContentField,
+  showsLanguageField,
+  showsUrlField,
+  type ItemFlagField,
+  type UpdateItemInput,
+} from "@/lib/item-update";
 import { logger } from "@/lib/logger";
 import { cn } from "@/lib/utils";
 
@@ -123,6 +137,10 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
     setAttempt((value) => value + 1);
   }, [selection]);
 
+  const updateDetail = useCallback((item: ItemDetail) => {
+    cacheRef.current.set(item.id, item);
+    setDetail((current) => (current?.id === item.id ? item : current));
+  }, []);
   useEffect(() => {
     if (!selection) return;
     const cached = cacheRef.current.get(selection.id);
@@ -154,15 +172,46 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
       {children}
       {selection && (
         <ItemDrawerSheet
+          key={selection.id}
           selection={selection}
           detail={detail}
           status={status}
           onClose={closeItem}
           onRetry={retry}
+          onSaved={updateDetail}
         />
       )}
     </ItemDrawerContext.Provider>
   );
+}
+
+interface EditFields {
+  title: string;
+  description: string;
+  tags: string;
+  content: string;
+  language: string;
+  url: string;
+}
+
+const EMPTY_EDIT_FIELDS: EditFields = {
+  title: "",
+  description: "",
+  tags: "",
+  content: "",
+  language: "",
+  url: "",
+};
+
+function fieldsFromDetail(detail: ItemDetail): EditFields {
+  return {
+    title: detail.title,
+    description: detail.description ?? "",
+    tags: formatTagsForInput(detail.tags),
+    content: detail.content ?? "",
+    language: detail.language ?? "",
+    url: detail.url ?? "",
+  };
 }
 
 function ItemDrawerSheet({
@@ -171,16 +220,144 @@ function ItemDrawerSheet({
   status,
   onClose,
   onRetry,
+  onSaved,
 }: {
   selection: DrawerSelection;
   detail: ItemDetail | null;
   status: DrawerStatus;
   onClose: () => void;
   onRetry: () => void;
+  onSaved: (item: ItemDetail) => void;
 }) {
+  const router = useRouter();
+  const [isEditing, setIsEditing] = useState(false);
+  const [fields, setFields] = useState<EditFields>(EMPTY_EDIT_FIELDS);
+  const [fieldErrors, setFieldErrors] = useState<{ title?: string; url?: string }>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [toggling, setToggling] = useState<ItemFlagField | null>(null);
+  const [toast, setToast] = useState<{ kind: "success" | "error"; message: string } | null>(
+    null,
+  );
+
   const view = detail ?? selection.initial;
   const Icon = ITEM_TYPE_ICONS[view.itemType.icon as ItemIconName] ?? Code;
   const safeColor = sanitizeColor(view.itemType.color);
+
+  // Note: the sheet is keyed by selection.id at the call site, so switching
+  // items remounts it — edit mode, drafts, and toasts reset naturally.
+
+  // Toasts auto-dismiss.
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const startEditing = (): void => {
+    if (!detail) return;
+    setFields(fieldsFromDetail(detail));
+    setFieldErrors({});
+    setSaveError(null);
+    setIsEditing(true);
+  };
+
+  const cancelEditing = (): void => {
+    setIsEditing(false);
+    setFieldErrors({});
+    setSaveError(null);
+  };
+
+  const handleFieldChange = (field: keyof EditFields, value: string): void => {
+    setFields((current) => ({ ...current, [field]: value }));
+  };
+
+  const persistEdit = async (input: UpdateItemInput): Promise<void> => {
+    if (!detail) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const result = await updateItemAction(detail.id, input);
+      if (result.success && result.data) {
+        // Flight may hand back ISO strings — normalize either way.
+        onSaved({
+          ...result.data,
+          createdAt: new Date(result.data.createdAt),
+          updatedAt: new Date(result.data.updatedAt),
+        });
+        setIsEditing(false);
+        setToast({ kind: "success", message: "Item saved" });
+        router.refresh();
+      } else {
+        const message = result.error ?? "Couldn't save changes";
+        setSaveError(message);
+        setToast({ kind: "error", message });
+      }
+    } catch (error) {
+      logger.error("Item drawer save failed", error);
+      const message = "Couldn't save changes";
+      setSaveError(message);
+      setToast({ kind: "error", message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveClick = (): void => {
+    if (!detail || saving) return;
+    const errors: { title?: string; url?: string } = {};
+    if (fields.title.trim() === "") errors.title = "Title is required";
+    if (
+      showsUrlField(detail.itemType.name) &&
+      fields.url.trim() !== "" &&
+      !isValidHttpUrl(fields.url.trim())
+    ) {
+      errors.url = "Enter a valid URL";
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+    // Raw strings go to the server — Zod trims and nulls blanks (source of truth).
+    void persistEdit({
+      title: fields.title.trim(),
+      description: fields.description,
+      content: fields.content,
+      url: fields.url,
+      language: fields.language,
+      tags: parseTagsInput(fields.tags),
+    });
+  };
+
+  const saveDisabled = fields.title.trim() === "" || saving;
+
+  const persistFlag = async (field: ItemFlagField, value: boolean): Promise<void> => {
+    if (!detail) return;
+    setToggling(field);
+    try {
+      const result = await updateItemFlagAction(detail.id, { field, value });
+      if (result.success && result.data) {
+        // Flight may hand back ISO strings — normalize either way.
+        onSaved({
+          ...result.data,
+          createdAt: new Date(result.data.createdAt),
+          updatedAt: new Date(result.data.updatedAt),
+        });
+        router.refresh();
+      } else {
+        const message = result.error ?? "Couldn't update item";
+        setToast({ kind: "error", message });
+      }
+    } catch (error) {
+      logger.error("Item drawer flag toggle failed", error);
+      setToast({ kind: "error", message: "Couldn't update item" });
+    } finally {
+      setToggling(null);
+    }
+  };
+
+  const handleToggleFlag = (field: ItemFlagField): void => {
+    if (!detail || toggling) return;
+    void persistFlag(field, !detail[field]);
+  };
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -190,15 +367,28 @@ function ItemDrawerSheet({
             ITEM PREVIEW
           </p>
           <SheetTitle className="sr-only">{view.title}</SheetTitle>
-          <ItemToolbar
-            isFavorite={view.isFavorite}
-            isPinned={view.isPinned}
-            copyText={
-              detail
-                ? (detail.content ?? detail.url ?? detail.title)
-                : selection.initial.title
-            }
-          />
+          {isEditing && detail ? (
+            <EditActionBar
+              saving={saving}
+              saveDisabled={saveDisabled}
+              onCancel={cancelEditing}
+              onSave={handleSaveClick}
+            />
+          ) : (
+            <ItemToolbar
+              isFavorite={view.isFavorite}
+              isPinned={view.isPinned}
+              copyText={
+                detail
+                  ? (detail.content ?? detail.url ?? detail.title)
+                  : selection.initial.title
+              }
+              onEdit={detail ? startEditing : undefined}
+              onToggleFavorite={detail ? () => handleToggleFlag("isFavorite") : undefined}
+              onTogglePin={detail ? () => handleToggleFlag("isPinned") : undefined}
+              toggling={toggling}
+            />
+          )}
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <span className="flex items-center gap-1.5">
@@ -222,10 +412,20 @@ function ItemDrawerSheet({
               title={selection.initial.title}
               description={selection.initial.description}
             />
+          ) : isEditing ? (
+            <ItemEditForm
+              detail={detail}
+              fields={fields}
+              fieldErrors={fieldErrors}
+              saveError={saveError}
+              saving={saving}
+              onChange={handleFieldChange}
+            />
           ) : (
             <ItemDetailBody detail={detail} />
           )}
         </div>
+        {toast && <DrawerToast toast={toast} />}
       </SheetContent>
     </Sheet>
   );
@@ -346,6 +546,230 @@ function ItemDrawerError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+function EditActionBar({
+  saving,
+  saveDisabled,
+  onCancel,
+  onSave,
+}: {
+  saving: boolean;
+  saveDisabled: boolean;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <div className="mt-3 flex items-center gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="flex-1"
+        disabled={saving}
+        onClick={onCancel}
+      >
+        Cancel
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        className="flex-1"
+        disabled={saveDisabled}
+        onClick={onSave}
+      >
+        {saving ? "Saving…" : "Save"}
+      </Button>
+    </div>
+  );
+}
+
+const EDIT_TEXTAREA_CLASSES =
+  "flex min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50";
+
+const EDIT_LABEL_CLASSES =
+  "mb-1.5 block text-xs font-medium tracking-wide text-muted-foreground uppercase";
+
+function ItemEditForm({
+  detail,
+  fields,
+  fieldErrors,
+  saveError,
+  saving,
+  onChange,
+}: {
+  detail: ItemDetail;
+  fields: EditFields;
+  fieldErrors: { title?: string; url?: string };
+  saveError: string | null;
+  saving: boolean;
+  onChange: (field: keyof EditFields, value: string) => void;
+}) {
+  const typeName = detail.itemType.name;
+  const collectionNames = detail.collections.map((collection) => collection.name);
+
+  return (
+    <div className="mt-3 space-y-4">
+      <div>
+        <label htmlFor="item-edit-title" className={EDIT_LABEL_CLASSES}>
+          Title
+        </label>
+        <Input
+          id="item-edit-title"
+          value={fields.title}
+          onChange={(event) => onChange("title", event.target.value)}
+          disabled={saving}
+          aria-invalid={fieldErrors.title ? true : undefined}
+          placeholder="Item title"
+        />
+        {fieldErrors.title && (
+          <p role="alert" className="mt-1 text-xs text-red-400">
+            {fieldErrors.title}
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor="item-edit-description" className={EDIT_LABEL_CLASSES}>
+          Description <span className="normal-case">(optional)</span>
+        </label>
+        <textarea
+          id="item-edit-description"
+          rows={3}
+          value={fields.description}
+          onChange={(event) => onChange("description", event.target.value)}
+          disabled={saving}
+          placeholder="What is this for?"
+          className={EDIT_TEXTAREA_CLASSES}
+        />
+      </div>
+
+      <div>
+        <label htmlFor="item-edit-tags" className={EDIT_LABEL_CLASSES}>
+          Tags
+        </label>
+        <Input
+          id="item-edit-tags"
+          value={fields.tags}
+          onChange={(event) => onChange("tags", event.target.value)}
+          disabled={saving}
+          placeholder="react, hooks"
+        />
+        <p className="mt-1 text-xs text-muted-foreground">Comma-separated</p>
+      </div>
+
+      {showsContentField(typeName) && (
+        <div>
+          <label htmlFor="item-edit-content" className={EDIT_LABEL_CLASSES}>
+            Content
+          </label>
+          <textarea
+            id="item-edit-content"
+            rows={8}
+            value={fields.content}
+            onChange={(event) => onChange("content", event.target.value)}
+            disabled={saving}
+            spellCheck={false}
+            className={`${EDIT_TEXTAREA_CLASSES} font-mono text-[13px]`}
+          />
+        </div>
+      )}
+
+      {showsLanguageField(typeName) && (
+        <div>
+          <label htmlFor="item-edit-language" className={EDIT_LABEL_CLASSES}>
+            Language
+          </label>
+          <Input
+            id="item-edit-language"
+            value={fields.language}
+            onChange={(event) => onChange("language", event.target.value)}
+            disabled={saving}
+            placeholder="typescript"
+          />
+        </div>
+      )}
+
+      {showsUrlField(typeName) && (
+        <div>
+          <label htmlFor="item-edit-url" className={EDIT_LABEL_CLASSES}>
+            URL
+          </label>
+          <Input
+            id="item-edit-url"
+            inputMode="url"
+            value={fields.url}
+            onChange={(event) => onChange("url", event.target.value)}
+            disabled={saving}
+            aria-invalid={fieldErrors.url ? true : undefined}
+            placeholder="https://example.com"
+          />
+          {fieldErrors.url && (
+            <p role="alert" className="mt-1 text-xs text-red-400">
+              {fieldErrors.url}
+            </p>
+          )}
+        </div>
+      )}
+
+      {saveError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-500/40 bg-red-950/50 px-3 py-2 text-sm text-red-100"
+        >
+          {saveError}
+        </p>
+      )}
+
+      <dl className="space-y-2 rounded-xl border bg-muted/30 px-3 py-2.5 text-sm">
+        <div className="flex items-baseline gap-2">
+          <dt className="w-24 shrink-0 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+            Type
+          </dt>
+          <dd>{formatTypeLabel(typeName)}</dd>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <dt className="w-24 shrink-0 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+            Collections
+          </dt>
+          <dd className="truncate">
+            {collectionNames.length > 0 ? collectionNames.join(", ") : "Uncategorized"}
+          </dd>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <dt className="w-24 shrink-0 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+            Updated
+          </dt>
+          <dd className="text-muted-foreground">{timeAgo(detail.updatedAt)}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function DrawerToast({
+  toast,
+}: {
+  toast: { kind: "success" | "error"; message: string };
+}) {
+  return (
+    <div
+      role={toast.kind === "error" ? "alert" : "status"}
+      className={cn(
+        "absolute inset-x-6 bottom-4 flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm shadow-lg",
+        toast.kind === "success"
+          ? "border-emerald-500/40 bg-emerald-950 text-emerald-100"
+          : "border-red-500/40 bg-red-950 text-red-100",
+      )}
+    >
+      {toast.kind === "success" ? (
+        <Check aria-hidden="true" className="size-4 shrink-0" />
+      ) : (
+        <X aria-hidden="true" className="size-4 shrink-0" />
+      )}
+      <span className="truncate">{toast.message}</span>
+    </div>
+  );
+}
+
 async function copyToClipboard(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
@@ -373,12 +797,16 @@ async function copyToClipboard(text: string): Promise<boolean> {
 function ToolbarButton({
   label,
   upcoming,
+  pressed,
+  disabled,
   onClick,
   className,
   children,
 }: {
   label: string;
   upcoming?: boolean;
+  pressed?: boolean;
+  disabled?: boolean;
   onClick?: () => void;
   className?: string;
   children: ReactNode;
@@ -395,7 +823,9 @@ function ToolbarButton({
       )}
       title={upcoming ? "Coming soon" : undefined}
       aria-label={label}
+      aria-pressed={pressed}
       aria-disabled={upcoming || undefined}
+      disabled={disabled}
       onClick={upcoming ? (event) => event.preventDefault() : onClick}
     >
       {children}
@@ -407,10 +837,18 @@ function ItemToolbar({
   isFavorite,
   isPinned,
   copyText,
+  onEdit,
+  onToggleFavorite,
+  onTogglePin,
+  toggling,
 }: {
   isFavorite: boolean;
   isPinned: boolean;
   copyText: string;
+  onEdit?: () => void;
+  onToggleFavorite?: () => void;
+  onTogglePin?: () => void;
+  toggling?: ItemFlagField | null;
 }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
@@ -431,28 +869,60 @@ function ItemToolbar({
 
   return (
     <div className="mt-3 flex items-center gap-1 rounded-xl border bg-muted/30 p-1">
-      <ToolbarButton
-        label={isFavorite ? "Favorited (coming soon)" : "Favorite (coming soon)"}
-        upcoming
-      >
-        <Star
-          aria-hidden="true"
-          fill={isFavorite ? FAVORITE_STAR_GOLD : "none"}
-          stroke={isFavorite ? FAVORITE_STAR_GOLD : "currentColor"}
-          className={cn(!isFavorite && "text-foreground/70")}
-        />
-      </ToolbarButton>
-      <ToolbarButton
-        label={isPinned ? "Pinned (coming soon)" : "Pin item (coming soon)"}
-        upcoming
-      >
-        <Pin
-          aria-hidden="true"
-          className={cn(
-            isPinned ? "fill-violet-400 text-violet-400" : "text-foreground/70",
-          )}
-        />
-      </ToolbarButton>
+      {onToggleFavorite ? (
+        <ToolbarButton
+          label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+          pressed={isFavorite}
+          disabled={toggling === "isFavorite"}
+          onClick={onToggleFavorite}
+        >
+          <Star
+            aria-hidden="true"
+            fill={isFavorite ? FAVORITE_STAR_GOLD : "none"}
+            stroke={isFavorite ? FAVORITE_STAR_GOLD : "currentColor"}
+            className={cn(!isFavorite && "text-foreground/70")}
+          />
+        </ToolbarButton>
+      ) : (
+        <ToolbarButton
+          label={isFavorite ? "Favorited (coming soon)" : "Favorite (coming soon)"}
+          upcoming
+        >
+          <Star
+            aria-hidden="true"
+            fill={isFavorite ? FAVORITE_STAR_GOLD : "none"}
+            stroke={isFavorite ? FAVORITE_STAR_GOLD : "currentColor"}
+            className={cn(!isFavorite && "text-foreground/70")}
+          />
+        </ToolbarButton>
+      )}
+      {onTogglePin ? (
+        <ToolbarButton
+          label={isPinned ? "Unpin item" : "Pin item"}
+          pressed={isPinned}
+          disabled={toggling === "isPinned"}
+          onClick={onTogglePin}
+        >
+          <Pin
+            aria-hidden="true"
+            className={cn(
+              isPinned ? "fill-violet-400 text-violet-400" : "text-foreground/70",
+            )}
+          />
+        </ToolbarButton>
+      ) : (
+        <ToolbarButton
+          label={isPinned ? "Pinned (coming soon)" : "Pin item (coming soon)"}
+          upcoming
+        >
+          <Pin
+            aria-hidden="true"
+            className={cn(
+              isPinned ? "fill-violet-400 text-violet-400" : "text-foreground/70",
+            )}
+          />
+        </ToolbarButton>
+      )}
       <ToolbarButton label={copied ? "Copied" : "Copy contents"} onClick={handleCopy}>
         {copied ? (
           <Check aria-hidden="true" className="text-emerald-400" />
@@ -460,9 +930,15 @@ function ItemToolbar({
           <Copy aria-hidden="true" className="text-foreground/70" />
         )}
       </ToolbarButton>
-      <ToolbarButton label="Edit item (coming soon)" upcoming>
-        <Pencil aria-hidden="true" className="text-foreground/70" />
-      </ToolbarButton>
+      {onEdit ? (
+        <ToolbarButton label="Edit item" onClick={onEdit}>
+          <Pencil aria-hidden="true" className="text-foreground/70" />
+        </ToolbarButton>
+      ) : (
+        <ToolbarButton label="Edit item (coming soon)" upcoming>
+          <Pencil aria-hidden="true" className="text-foreground/70" />
+        </ToolbarButton>
+      )}
       <ToolbarButton
         label="Delete item (coming soon)"
         upcoming
