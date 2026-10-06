@@ -11,6 +11,9 @@ export const DASHBOARD_LIMITS = {
   collectionTypeSample: 200,
 } as const;
 
+/** Max items rendered on a type-filtered `/items/[type]` page. */
+export const ITEM_LIST_LIMIT = 50 as const;
+
 export const UNKNOWN_TYPE_SORT_ORDER = 99 as const;
 
 export const BCRYPT_ROUNDS = 12 as const;

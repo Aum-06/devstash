@@ -23,8 +23,8 @@ function PinnedCard({ item }: { item: DashboardItemWithType }) {
 
   return (
     <Card
-      className="gap-0 rounded-2xl py-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
-      style={safeColor ? { borderColor: `${safeColor}66` } : undefined}
+      className="gap-0 rounded-2xl border-l-4 py-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
+      style={safeColor ? { borderLeftColor: safeColor } : undefined}
     >
       <CardContent className="px-5">
         <div className="flex items-center justify-between">

@@ -12,6 +12,51 @@ export interface SidebarItemType {
   itemCount: number;
 }
 
+export interface ItemTypeInfo {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+}
+
+const SYSTEM_TYPE_NAMES = new Set<string>(SYSTEM_TYPE_ORDER);
+
+/**
+ * Normalize a `/items/[type]` URL slug to the singular `ItemType.name`
+ * stored in the DB (e.g. `snippets` -> `snippet`). Unknown slugs pass
+ * through unchanged so the caller can 404 on the DB miss.
+ */
+export function normalizeItemTypeParam(typeParam: string): string {
+  const slug = typeParam.toLowerCase().trim();
+  if (SYSTEM_TYPE_NAMES.has(slug)) return slug;
+  if (slug.endsWith("s")) {
+    const singular = slug.slice(0, -1);
+    if (SYSTEM_TYPE_NAMES.has(singular)) return singular;
+  }
+  return slug;
+}
+
+/**
+ * Resolve a URL slug to its item type (system or the viewer's own custom
+ * type). Returns null when the slug matches nothing.
+ */
+export async function getItemTypeByParam(
+  userId: string,
+  typeParam: string,
+): Promise<ItemTypeInfo | null> {
+  try {
+    const name = normalizeItemTypeParam(typeParam);
+    const type = await prisma.itemType.findFirst({
+      where: { name, OR: [{ userId: null }, { userId }] },
+      select: { id: true, name: true, icon: true, color: true },
+    });
+    return type;
+  } catch (error) {
+    logger.error("[db] getItemTypeByParam failed", error);
+    return null;
+  }
+}
+
 export const getSidebarItemTypes = cache(async (userId: string): Promise<SidebarItemType[]> => {
   try {
     const types = await prisma.itemType.findMany({

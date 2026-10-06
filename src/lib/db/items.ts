@@ -1,7 +1,7 @@
 import { cache } from "react";
 
 import { prisma } from "@/lib/prisma";
-import { DASHBOARD_LIMITS } from "@/lib/constants";
+import { DASHBOARD_LIMITS, ITEM_LIST_LIMIT } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 
 export interface DashboardItemTypeInfo {
@@ -106,6 +106,27 @@ export async function getRecentItems(
     // Intentional resilience: dashboard shows empty-state CTA instead of
     // crashing; hard failures still bubble to error.tsx via throw.
     logger.error("[db] getRecentItems failed", error);
+    return [];
+  }
+}
+
+export async function getItemsByType(
+  userId: string,
+  itemTypeId: string,
+  limit = ITEM_LIST_LIMIT,
+): Promise<DashboardItemWithType[]> {
+  try {
+    const items = await prisma.item.findMany({
+      where: { userId, itemTypeId },
+      orderBy: { updatedAt: "desc" },
+      take: limit,
+      include: itemWithRelations,
+    });
+    return items.map(toDashboardItem);
+  } catch (error) {
+    // Intentional resilience: list page shows empty state instead of
+    // crashing; hard failures still bubble to error.tsx via throw.
+    logger.error("[db] getItemsByType failed", error);
     return [];
   }
 }

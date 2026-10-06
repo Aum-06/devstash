@@ -16,8 +16,8 @@ function CollectionCard({ collection }: { collection: DashboardCollectionWithTyp
   const safeDominant = sanitizeColor(collection.dominantColor);
   return (
     <Card
-      className="gap-0 rounded-2xl py-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
-      style={safeDominant ? { borderColor: `${safeDominant}66` } : undefined}
+      className="gap-0 rounded-2xl border-l-4 py-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
+      style={safeDominant ? { borderLeftColor: safeDominant } : undefined}
     >
       <CardContent className="px-5">
         <div className="flex items-center gap-2">
