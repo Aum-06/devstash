@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { createItem as createItemAction } from "@/actions/items";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/items/CodeEditor";
+import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +35,7 @@ import {
   parseTagsInput,
   showsContentField,
   showsLanguageField,
+  showsMarkdownField,
   showsUrlField,
 } from "@/lib/item-update";
 import { logger } from "@/lib/logger";
@@ -332,6 +334,26 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
                   </p>
                 )}
               </div>
+            ) : showsMarkdownField(itemType) ? (
+            <div>
+              <span
+                id="item-create-content-label"
+                className={CREATE_LABEL_CLASSES}
+              >
+                Content
+              </span>
+              <MarkdownEditor
+                value={fields.content}
+                readOnly={saving}
+                onChange={(value) => handleFieldChange("content", value)}
+                ariaLabel="Content"
+              />
+              {fieldErrors.content && (
+                <p role="alert" className="mt-1 text-xs text-red-400">
+                  {fieldErrors.content}
+                </p>
+              )}
+            </div>
             ) : (
             <div>
               <div className="overflow-hidden rounded-xl border transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
