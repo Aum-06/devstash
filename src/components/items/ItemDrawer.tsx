@@ -49,6 +49,7 @@ import {
 } from "@/components/dashboard/dashboard-helpers";
 import { sanitizeColor } from "@/lib/constants";
 import type { DashboardItemWithType, ItemDetail } from "@/lib/db/items";
+import { CodeEditor } from "@/components/items/CodeEditor";
 import {
   formatTagsForInput,
   isValidHttpUrl,
@@ -515,6 +516,7 @@ function ItemDrawerSheet({
 
 function ItemDetailBody({ detail }: { detail: ItemDetail }) {
   const collectionNames = detail.collections.map((c) => c.name);
+  const isCode = showsLanguageField(detail.itemType.name);
   return (
     <div>
       <h2 className="mt-3 text-xl font-bold leading-tight">{detail.title}</h2>
@@ -532,6 +534,19 @@ function ItemDetailBody({ detail }: { detail: ItemDetail }) {
         </p>
       )}
       {detail.content ? (
+        isCode ? (
+          <div className="mt-4">
+            <CodeEditor
+              value={detail.content}
+              language={detail.language}
+              displayLanguage={
+                detail.language ?? formatTypeLabel(detail.itemType.name)
+              }
+              readOnly
+              ariaLabel={`${formatTypeLabel(detail.itemType.name)} content`}
+            />
+          </div>
+        ) : (
         <div className="mt-4 overflow-hidden rounded-xl border">
           <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             <span aria-hidden="true" className="flex gap-1">
@@ -549,6 +564,7 @@ function ItemDetailBody({ detail }: { detail: ItemDetail }) {
             {detail.content}
           </pre>
         </div>
+        )
       ) : null}
       {detail.url ? (
         isExternalHttpUrl(detail.url) ? (
@@ -740,9 +756,21 @@ function ItemEditForm({
 
       {showsContentField(typeName) && (
         <div>
-          <label htmlFor="item-edit-content" className={EDIT_LABEL_CLASSES}>
+          <span id="item-edit-content-label" className={EDIT_LABEL_CLASSES}>
             Content
-          </label>
+          </span>
+          {showsLanguageField(typeName) ? (
+            <CodeEditor
+              value={fields.content}
+              language={fields.language}
+              displayLanguage={
+                fields.language.trim() || formatTypeLabel(typeName)
+              }
+              readOnly={saving}
+              onChange={(value) => onChange("content", value)}
+              ariaLabel="Content"
+            />
+          ) : (
           <textarea
             id="item-edit-content"
             rows={8}
@@ -752,6 +780,7 @@ function ItemEditForm({
             spellCheck={false}
             className={`${EDIT_TEXTAREA_CLASSES} font-mono text-[13px]`}
           />
+          )}
         </div>
       )}
 
