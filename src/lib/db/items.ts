@@ -391,10 +391,12 @@ export async function updateItem(
  * Create one item for a user. Resolves the `itemType` name to the system
  * row (or the viewer's own custom row) the same way the list page does —
  * returns `null` when nothing matches instead of writing an orphan.
- * Links store `URL` + `url`, every other creatable type stores `TEXT` +
- * `content`. Tags are connected-or-created (`Tag.name` is globally unique).
- * Returns the created `ItemDetail` so callers refresh without a second
- * fetch. DB failures throw — the server action maps them to a generic error.
+ * Links store `URL` + `url`, file/image types store `FILE` + the uploaded R2
+ * key (`fileUrl`) with the original name/size, every other creatable type
+ * stores `TEXT` + `content`. Tags are connected-or-created (`Tag.name` is
+ * globally unique). Returns the created `ItemDetail` so callers refresh
+ * without a second fetch. DB failures throw — the server action maps them
+ * to a generic error.
  */
 export async function createItem(
   userId: string,
@@ -406,6 +408,8 @@ export async function createItem(
   });
   if (!itemType) return null;
 
+  const isFileType = data.itemType === "file" || data.itemType === "image";
+
   try {
     const item = await prisma.item.create({
       data: {
@@ -413,10 +417,13 @@ export async function createItem(
         itemTypeId: itemType.id,
         title: data.title,
         description: data.description,
-        contentType: data.itemType === "link" ? "URL" : "TEXT",
-        content: data.content,
-        url: data.url,
-        language: data.language,
+        contentType: data.itemType === "link" ? "URL" : isFileType ? "FILE" : "TEXT",
+        content: isFileType ? null : data.content,
+        url: isFileType ? null : data.url,
+        language: isFileType ? null : data.language,
+        fileUrl: isFileType ? data.fileUrl : null,
+        fileName: isFileType ? data.fileName : null,
+        fileSize: isFileType ? data.fileSize : null,
         tags: {
           connectOrCreate: data.tags.map((name) => ({
             where: { name },
@@ -452,9 +459,11 @@ export async function createItem(
 /**
  * Delete one item (per-user scoped). Returns `null` when the item doesn't
  * exist or belongs to someone else. Join rows in `ItemCollection` cascade
- * automatically (`onDelete: Cascade`) — no extra cleanup needed. Unlike the
- * read helpers above, DB failures throw — the server action maps them to a
- * generic error instead of conflating them with "not found".
+ * automatically (`onDelete: Cascade`) — no extra cleanup needed. When the
+ * item has an R2 upload (`fileUrl`), the object is deleted best-effort after
+ * the row: a storage failure is logged but never fails the deletion. Unlike
+ * the read helpers above, DB failures throw — the server action maps them to
+ * a generic error instead of conflating them with "not found".
  */
 export async function deleteItem(
   userId: string,
@@ -462,7 +471,7 @@ export async function deleteItem(
 ): Promise<{ id: string } | null> {
   const existing = await prisma.item.findFirst({
     where: { id: itemId, userId },
-    select: { id: true },
+    select: { id: true, fileUrl: true },
   });
   if (!existing) return null;
 
@@ -471,6 +480,19 @@ export async function deleteItem(
       where: { id: itemId },
       select: { id: true },
     });
+    if (existing.fileUrl) {
+      const { extractR2Key } = await import("@/lib/file-upload");
+      const key = extractR2Key(existing.fileUrl, process.env.R2_PUBLIC_URL);
+      if (key) {
+        try {
+          const { deleteFromR2 } = await import("@/lib/r2");
+          await deleteFromR2(key);
+        } catch (error) {
+          // Storage cleanup must not fail the delete — the row is gone.
+          logger.warn("[db] deleteItem R2 cleanup failed", error);
+        }
+      }
+    }
     return deleted;
   } catch (error) {
     // P2025: deleted between the ownership check and the delete — same as

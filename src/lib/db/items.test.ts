@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   itemCreate: vi.fn(),
   itemTypeFindFirst: vi.fn(),
   loggerError: vi.fn(),
+  loggerWarn: vi.fn(),
+  r2Delete: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -23,9 +25,13 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/logger", () => ({
   logger: {
     error: mocks.loggerError,
-    warn: vi.fn(),
+    warn: mocks.loggerWarn,
     info: vi.fn(),
   },
+}));
+
+vi.mock("@/lib/r2", () => ({
+  deleteFromR2: mocks.r2Delete,
 }));
 
 describe("toDashboardItem", () => {
@@ -180,6 +186,9 @@ describe("createItem", () => {
       content: "console.log(1)",
       url: null,
       language: "typescript",
+      fileUrl: null,
+      fileName: null,
+      fileSize: null,
       tags: ["react"],
     });
 
@@ -221,6 +230,9 @@ describe("createItem", () => {
       content: null,
       url: "https://example.com",
       language: null,
+      fileUrl: null,
+      fileName: null,
+      fileSize: null,
       tags: [],
     });
 
@@ -234,6 +246,47 @@ describe("createItem", () => {
     expect(result?.contentType).toBe("URL");
   });
 
+  it("stores files as FILE content type with the R2 key", async () => {
+    mocks.itemTypeFindFirst.mockResolvedValue({ id: "t5" });
+    mocks.itemCreate.mockResolvedValue({
+      ...createdRow,
+      content: null,
+      contentType: "FILE",
+      url: null,
+      language: null,
+      fileUrl: "user1/abc.pdf",
+      fileName: "report.pdf",
+      fileSize: 1024,
+      itemType: { id: "t5", name: "file", icon: "File", color: "#6b7280" },
+    });
+
+    const result = await createItem("user1", {
+      itemType: "file",
+      title: "Report",
+      description: null,
+      content: null,
+      url: null,
+      language: null,
+      fileUrl: "user1/abc.pdf",
+      fileName: "report.pdf",
+      fileSize: 1024,
+      tags: [],
+    });
+
+    const createArg = mocks.itemCreate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(createArg.data).toMatchObject({
+      contentType: "FILE",
+      content: null,
+      url: null,
+      fileUrl: "user1/abc.pdf",
+      fileName: "report.pdf",
+      fileSize: 1024,
+    });
+    expect(result?.contentType).toBe("FILE");
+  });
+
   it("returns null without creating when the type does not resolve", async () => {
     mocks.itemTypeFindFirst.mockResolvedValue(null);
 
@@ -244,6 +297,9 @@ describe("createItem", () => {
       content: "console.log(1)",
       url: null,
       language: null,
+      fileUrl: null,
+      fileName: null,
+      fileSize: null,
       tags: [],
     });
 
@@ -263,6 +319,9 @@ describe("createItem", () => {
         content: "console.log(1)",
         url: null,
         language: null,
+        fileUrl: null,
+        fileName: null,
+        fileSize: null,
         tags: [],
       }),
     ).rejects.toThrow("pooler hiccup");
@@ -284,12 +343,49 @@ describe("deleteItem", () => {
     expect(result).toEqual({ id: "item1" });
     expect(mocks.itemFindFirst).toHaveBeenCalledWith({
       where: { id: "item1", userId: "user1" },
-      select: { id: true },
+      select: { id: true, fileUrl: true },
     });
     expect(mocks.itemDelete).toHaveBeenCalledWith({
       where: { id: "item1" },
       select: { id: true },
     });
+  });
+
+  it("deletes the R2 object when the item has an upload", async () => {
+    mocks.itemFindFirst.mockResolvedValue({
+      id: "item1",
+      fileUrl: "user1/abc.pdf",
+    });
+    mocks.itemDelete.mockResolvedValue({ id: "item1" });
+    mocks.r2Delete.mockResolvedValue(undefined);
+
+    const result = await deleteItem("user1", "item1");
+
+    expect(result).toEqual({ id: "item1" });
+    expect(mocks.r2Delete).toHaveBeenCalledWith("user1/abc.pdf");
+  });
+
+  it("still deletes the row when R2 cleanup fails", async () => {
+    mocks.itemFindFirst.mockResolvedValue({
+      id: "item1",
+      fileUrl: "user1/abc.pdf",
+    });
+    mocks.itemDelete.mockResolvedValue({ id: "item1" });
+    mocks.r2Delete.mockRejectedValue(new Error("r2 down"));
+
+    const result = await deleteItem("user1", "item1");
+
+    expect(result).toEqual({ id: "item1" });
+    expect(mocks.loggerWarn).toHaveBeenCalled();
+  });
+
+  it("skips R2 cleanup when the item has no upload", async () => {
+    mocks.itemFindFirst.mockResolvedValue({ id: "item1", fileUrl: null });
+    mocks.itemDelete.mockResolvedValue({ id: "item1" });
+
+    await deleteItem("user1", "item1");
+
+    expect(mocks.r2Delete).not.toHaveBeenCalled();
   });
 
   it("returns null without deleting when the item is missing or belongs to someone else", async () => {

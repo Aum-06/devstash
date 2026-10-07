@@ -48,8 +48,68 @@ describe("createItemSchema", () => {
   });
 
   it("rejects an unknown item type", () => {
-    const result = createItemSchema.safeParse({ ...snippet, itemType: "file" });
+    const result = createItemSchema.safeParse({ ...snippet, itemType: "video" });
     expect(result.success).toBe(false);
+  });
+
+  it("accepts a valid file payload with an R2 key", () => {
+    const result = createItemSchema.safeParse({
+      itemType: "file",
+      title: "Report",
+      description: "",
+      content: "",
+      url: "",
+      language: "",
+      fileUrl: "user-1/abc123.pdf",
+      fileName: "report.pdf",
+      fileSize: 1024,
+      tags: [],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.fileUrl).toBe("user-1/abc123.pdf");
+      expect(result.data.content).toBeNull();
+      expect(result.data.url).toBeNull();
+    }
+  });
+
+  it("accepts a valid image payload", () => {
+    const result = createItemSchema.safeParse({
+      itemType: "image",
+      title: "Screenshot",
+      description: null,
+      content: null,
+      url: null,
+      language: null,
+      fileUrl: "user-1/shot.png",
+      fileName: "shot.png",
+      fileSize: 2048,
+      tags: [],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("requires an upload for file and image types", () => {
+    for (const itemType of ["file", "image"]) {
+      const result = createItemSchema.safeParse({
+        itemType,
+        title: "Upload",
+        description: null,
+        content: null,
+        url: null,
+        language: null,
+        fileUrl: "",
+        fileName: "",
+        fileSize: null,
+        tags: [],
+      });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.some((issue) => issue.path.includes("fileUrl"))).toBe(
+          true,
+        );
+      }
+    }
   });
 
   it("requires content for snippet, prompt, command, and note", () => {
@@ -120,15 +180,14 @@ describe("createItemSchema", () => {
 });
 
 describe("isCreatableItemType", () => {
-  it("accepts the five dialog types", () => {
-    for (const name of ["snippet", "prompt", "command", "note", "link"]) {
+  it("accepts the seven dialog types", () => {
+    for (const name of ["snippet", "prompt", "command", "note", "file", "image", "link"]) {
       expect(isCreatableItemType(name)).toBe(true);
     }
   });
 
-  it("rejects file, image, and unknown types", () => {
-    expect(isCreatableItemType("file")).toBe(false);
-    expect(isCreatableItemType("image")).toBe(false);
+  it("rejects unknown and miscased types", () => {
+    expect(isCreatableItemType("video")).toBe(false);
     expect(isCreatableItemType("Snippet")).toBe(false);
     expect(isCreatableItemType("")).toBe(false);
   });
