@@ -50,12 +50,14 @@ import {
 import { sanitizeColor } from "@/lib/constants";
 import type { DashboardItemWithType, ItemDetail } from "@/lib/db/items";
 import { CodeEditor } from "@/components/items/CodeEditor";
+import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import {
   formatTagsForInput,
   isValidHttpUrl,
   parseTagsInput,
   showsContentField,
   showsLanguageField,
+  showsMarkdownField,
   showsUrlField,
   type ItemFlagField,
   type UpdateItemInput,
@@ -517,6 +519,7 @@ function ItemDrawerSheet({
 function ItemDetailBody({ detail }: { detail: ItemDetail }) {
   const collectionNames = detail.collections.map((c) => c.name);
   const isCode = showsLanguageField(detail.itemType.name);
+  const isMarkdown = showsMarkdownField(detail.itemType.name);
   return (
     <div>
       <h2 className="mt-3 text-xl font-bold leading-tight">{detail.title}</h2>
@@ -545,6 +548,10 @@ function ItemDetailBody({ detail }: { detail: ItemDetail }) {
               readOnly
               ariaLabel={`${formatTypeLabel(detail.itemType.name)} content`}
             />
+          </div>
+        ) : isMarkdown ? (
+          <div className="mt-4">
+            <MarkdownEditor value={detail.content} readOnly />
           </div>
         ) : (
         <div className="mt-4 overflow-hidden rounded-xl border">
@@ -766,6 +773,13 @@ function ItemEditForm({
               displayLanguage={
                 fields.language.trim() || formatTypeLabel(typeName)
               }
+              readOnly={saving}
+              onChange={(value) => onChange("content", value)}
+              ariaLabel="Content"
+            />
+          ) : showsMarkdownField(typeName) ? (
+            <MarkdownEditor
+              value={fields.content}
               readOnly={saving}
               onChange={(value) => onChange("content", value)}
               ariaLabel="Content"

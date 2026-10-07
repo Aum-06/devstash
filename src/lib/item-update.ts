@@ -3,6 +3,7 @@ import { z } from "zod";
 /** Item types (lowercase names) that show each type-specific edit field. */
 const CONTENT_FIELD_TYPES = new Set(["snippet", "prompt", "command", "note"]);
 const LANGUAGE_FIELD_TYPES = new Set(["snippet", "command"]);
+const MARKDOWN_FIELD_TYPES = new Set(["prompt", "note"])
 
 /** Blank strings become `null` (value otherwise untouched — keeps code whitespace). */
 const emptyToNull = (value: unknown): unknown => {
@@ -95,6 +96,11 @@ export function showsContentField(typeName: string): boolean {
 /** Language input applies to code-ish types (snippet, command). */
 export function showsLanguageField(typeName: string): boolean {
   return LANGUAGE_FIELD_TYPES.has(typeName.toLowerCase());
+}
+
+/** Markdown editor applies to prose types (prompt, note). */
+export function showsMarkdownField(typeName: string): boolean {
+  return MARKDOWN_FIELD_TYPES.has(typeName.toLowerCase());
 }
 
 /** URL input applies to links only. */

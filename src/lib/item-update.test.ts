@@ -6,6 +6,7 @@ import {
   parseTagsInput,
   showsContentField,
   showsLanguageField,
+  showsMarkdownField,
   showsUrlField,
   updateItemFlagSchema,
   updateItemSchema,
@@ -176,6 +177,15 @@ describe("field visibility helpers", () => {
     expect(showsLanguageField("command")).toBe(true);
     expect(showsLanguageField("prompt")).toBe(false);
     expect(showsLanguageField("link")).toBe(false);
+  });
+
+  it("shows markdown for prompt and note only", () => {
+    expect(showsMarkdownField("prompt")).toBe(true);
+    expect(showsMarkdownField("note")).toBe(true);
+    expect(showsMarkdownField("Note")).toBe(true);
+    expect(showsMarkdownField("snippet")).toBe(false);
+    expect(showsMarkdownField("command")).toBe(false);
+    expect(showsMarkdownField("link")).toBe(false);
   });
 
   it("shows URL for links only", () => {
