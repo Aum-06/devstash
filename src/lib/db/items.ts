@@ -17,6 +17,8 @@ export interface DashboardItemWithType {
   id: string;
   title: string;
   description: string | null;
+  content: string | null;
+  url: string | null;
   isPinned: boolean;
   isFavorite: boolean;
   createdAt: Date;
@@ -82,6 +84,8 @@ type ItemWithRelations = {
   id: string;
   title: string;
   description: string | null;
+  content: string | null;
+  url: string | null;
   isPinned: boolean;
   isFavorite: boolean;
   createdAt: Date;
@@ -139,6 +143,8 @@ export function toDashboardItem(item: ItemWithRelations): DashboardItemWithType 
     id: item.id,
     title: item.title,
     description: item.description,
+    content: item.content,
+    url: item.url,
     isPinned: item.isPinned,
     isFavorite: item.isFavorite,
     createdAt: item.createdAt,

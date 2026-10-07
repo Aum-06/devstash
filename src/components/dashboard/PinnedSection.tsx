@@ -13,6 +13,8 @@ import {
   type ItemIconName,
 } from "@/components/dashboard/dashboard-helpers";
 import { getPinnedItems, type DashboardItemWithType } from "@/lib/db/items";
+import { getCardCopyText } from "@/lib/item-copy";
+import { CopyItemButton } from "@/components/items/CopyItemButton";
 import { ItemCardDrawerTrigger } from "@/components/items/ItemCardDrawerTrigger";
 import { sanitizeColor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -44,6 +46,7 @@ function PinnedCard({ item }: { item: DashboardItemWithType }) {
             </Badge>
           </Link>
           <span className="flex items-center gap-1">
+            <CopyItemButton text={getCardCopyText(item)} label={item.title} />
             <Pin aria-hidden="true" className="size-5 fill-violet-400 text-violet-400" />
             <span className="sr-only">Pinned</span>
             <Star

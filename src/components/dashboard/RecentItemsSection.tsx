@@ -14,6 +14,8 @@ import {
   type ItemIconName,
 } from "@/components/dashboard/dashboard-helpers";
 import { getRecentItems, type DashboardItemWithType } from "@/lib/db/items";
+import { getCardCopyText } from "@/lib/item-copy";
+import { CopyItemButton } from "@/components/items/CopyItemButton";
 import { ItemCardDrawerTrigger } from "@/components/items/ItemCardDrawerTrigger";
 import { sanitizeColor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -45,6 +47,7 @@ function RecentCard({ item }: { item: DashboardItemWithType }) {
             </Badge>
           </Link>
           <span className="flex items-center gap-1">
+            <CopyItemButton text={getCardCopyText(item)} label={item.title} />
             <Pin
               aria-hidden="true"
               className={cn("size-5", item.isPinned ? "fill-violet-400 text-violet-400" : "text-muted-foreground")}

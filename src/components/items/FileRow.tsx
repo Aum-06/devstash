@@ -2,6 +2,8 @@ import { Download, File, FileCode, FileSpreadsheet, FileText } from "lucide-reac
 
 import { timeAgo } from "@/components/dashboard/dashboard-helpers";
 import type { DashboardItemWithType } from "@/lib/db/items";
+import { getCardCopyText } from "@/lib/item-copy";
+import { CopyItemButton } from "@/components/items/CopyItemButton";
 import { formatFileSize, getFileExtension } from "@/lib/file-upload";
 
 export type FileRowIconKind = "text" | "code" | "sheet" | "file";
@@ -55,6 +57,7 @@ export function FileRow({ item }: { item: DashboardItemWithType }) {
       <div className="flex items-center gap-4 pl-[52px] text-xs text-muted-foreground sm:pl-0 sm:text-[13px]">
         {sizeLabel && <span className="hidden shrink-0 sm:inline">{sizeLabel}</span>}
         <span className="hidden shrink-0 sm:inline">{uploadedLabel}</span>
+        <CopyItemButton text={getCardCopyText(item)} label={displayName} />
         <a
           href={downloadHref}
           download={displayName}
