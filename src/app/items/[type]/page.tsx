@@ -3,6 +3,7 @@ import { Code, Plus } from "lucide-react";
 
 import { auth } from "@/auth";
 import { ItemCard } from "@/components/items/ItemCard";
+import { ImageThumbnailCard } from "@/components/items/ImageThumbnailCard";
 import { ItemCardDrawerTrigger } from "@/components/items/ItemCardDrawerTrigger";
 import { ItemCreateButton } from "@/components/items/ItemCreateDialog";
 import { Card, CardContent, CardDescription } from "@/components/ui/card";
@@ -67,6 +68,7 @@ export default async function ItemsByTypePage({ params }: ItemsByTypePageProps) 
   }
 
   const items = await getItemsByType(userId, itemType.id);
+  const isImageType = itemType.name.toLowerCase() === "image";
   const plural = formatTypeLabel(itemType.name, { plural: true });
   const pluralLower = plural.toLowerCase();
   const singularLower = formatTypeLabel(itemType.name).toLowerCase();
@@ -107,10 +109,16 @@ export default async function ItemsByTypePage({ params }: ItemsByTypePageProps) 
           </CardContent>
         </Card>
       ) : (
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div
+          className={
+            isImageType
+              ? "mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              : "mt-4 grid gap-4 md:grid-cols-2"
+          }
+        >
           {items.map((item) => (
             <ItemCardDrawerTrigger key={item.id} item={item}>
-              <ItemCard item={item} />
+              {isImageType ? <ImageThumbnailCard item={item} /> : <ItemCard item={item} />}
             </ItemCardDrawerTrigger>
           ))}
         </div>
