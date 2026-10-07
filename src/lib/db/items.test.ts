@@ -44,6 +44,8 @@ describe("toDashboardItem", () => {
       isFavorite: false,
       createdAt: new Date("2026-09-18T10:00:00Z"),
       updatedAt: new Date("2026-09-18T12:00:00Z"),
+      fileName: null,
+      fileSize: null,
       itemType: { id: "t1", name: "snippet", icon: "Code", color: "#3b82f6" },
       collections: [{ collection: { id: "c1", name: "Alpha" } }],
     };
@@ -62,6 +64,8 @@ describe("toDashboardItem", () => {
       isFavorite: true,
       createdAt: new Date(),
       updatedAt: new Date(),
+      fileName: null,
+      fileSize: null,
       itemType: { id: "t2", name: "prompt", icon: "Sparkles", color: "#8b5cf6" },
       collections: [],
     };
@@ -78,11 +82,15 @@ describe("toDashboardItem", () => {
       isFavorite: false,
       createdAt: new Date(),
       updatedAt: new Date(),
+      fileName: "notes.pdf",
+      fileSize: 1024,
       itemType: { id: "tx", name: "link", icon: "Link", color: "#10b981" },
       collections: [],
     };
     const result = toDashboardItem(item);
     expect(result.itemType.name).toBe("link");
+    expect(result.fileName).toBe("notes.pdf");
+    expect(result.fileSize).toBe(1024);
   });
 });
 
