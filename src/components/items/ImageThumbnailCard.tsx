@@ -1,6 +1,8 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { timeAgo } from "@/components/dashboard/dashboard-helpers";
 import type { DashboardItemWithType } from "@/lib/db/items";
+import { getCardCopyText } from "@/lib/item-copy";
+import { CopyItemButton } from "@/components/items/CopyItemButton";
 
 /**
  * Gallery card for `image` items on `/items/images`. Replaces the text
@@ -21,8 +23,13 @@ export function ImageThumbnailCard({ item }: { item: DashboardItemWithType }) {
         />
       </div>
       <CardContent className="px-4 py-3">
-        <p className="truncate text-sm font-medium leading-snug">{item.title}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{timeAgo(item.updatedAt)}</p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium leading-snug">{item.title}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{timeAgo(item.updatedAt)}</p>
+          </div>
+          <CopyItemButton text={getCardCopyText(item)} label={item.title} />
+        </div>
       </CardContent>
     </Card>
   );

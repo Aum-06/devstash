@@ -40,6 +40,8 @@ describe("toDashboardItem", () => {
       id: "item1",
       title: "Test",
       description: "desc",
+      content: "const x = 1;",
+      url: null,
       isPinned: true,
       isFavorite: false,
       createdAt: new Date("2026-09-18T10:00:00Z"),
@@ -52,6 +54,8 @@ describe("toDashboardItem", () => {
     const result = toDashboardItem(item);
     expect(result.collectionName).toBe("Alpha");
     expect(result.title).toBe("Test");
+    expect(result.content).toBe("const x = 1;");
+    expect(result.url).toBeNull();
     expect(result.isPinned).toBe(true);
   });
 
@@ -60,6 +64,8 @@ describe("toDashboardItem", () => {
       id: "item2",
       title: "No coll",
       description: null,
+      content: null,
+      url: null,
       isPinned: false,
       isFavorite: true,
       createdAt: new Date(),
@@ -78,6 +84,8 @@ describe("toDashboardItem", () => {
       id: "item3",
       title: "X",
       description: null,
+      content: null,
+      url: "https://example.com",
       isPinned: false,
       isFavorite: false,
       createdAt: new Date(),

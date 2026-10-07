@@ -4,6 +4,7 @@ import { Code, Pin, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { CopyItemButton } from "@/components/items/CopyItemButton";
 import {
   FAVORITE_STAR_GOLD,
   ITEM_TYPE_ICONS,
@@ -13,6 +14,7 @@ import {
   type ItemIconName,
 } from "@/components/dashboard/dashboard-helpers";
 import type { DashboardItemWithType } from "@/lib/db/items";
+import { getCardCopyText } from "@/lib/item-copy";
 import { sanitizeColor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +49,7 @@ export function ItemCard({ item }: { item: DashboardItemWithType }) {
             </Badge>
           </Link>
           <span className="flex items-center gap-1">
+            <CopyItemButton text={getCardCopyText(item)} label={item.title} />
             <Pin
               aria-hidden="true"
               className={cn("size-5", item.isPinned ? "fill-violet-400 text-violet-400" : "text-muted-foreground")}
