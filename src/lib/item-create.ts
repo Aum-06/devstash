@@ -3,14 +3,17 @@ import { z } from "zod";
 import { isValidHttpUrl } from "@/lib/item-update";
 
 /**
- * Item types the create dialog supports. Files/images need an upload flow
- * and custom types need management UI — both out of scope for this feature.
+ * Item types the create dialog supports. File/image uploads go through R2
+ * (see `src/lib/file-upload.ts` + `POST /api/uploads`); custom types need
+ * management UI — still out of scope.
  */
 export const CREATABLE_ITEM_TYPES = [
   "snippet",
   "prompt",
   "command",
   "note",
+  "file",
+  "image",
   "link",
 ] as const;
 
@@ -33,7 +36,8 @@ const trimmedEmptyToNull = (value: unknown): unknown => {
  * Zod schema for the create-item payload — the source of truth, enforced in
  * the `createItem` server action. Mirrors `updateItemSchema` normalization
  * (blanks → null, trimmed tags deduped) plus per-type requirements: links
- * need a valid http(s) URL, every other type needs content.
+ * need a valid http(s) URL, file/image types need an uploaded R2 key
+ * (`fileUrl`) + original name, every other type needs content.
  */
 export const createItemSchema = z
   .object({
@@ -43,6 +47,12 @@ export const createItemSchema = z
     content: z.preprocess(emptyToNull, z.string().nullable()),
     url: z.preprocess(trimmedEmptyToNull, z.string().nullable()),
     language: z.preprocess(emptyToNull, z.string().trim().nullable()),
+    fileUrl: z.preprocess(trimmedEmptyToNull, z.string().nullable().default(null)),
+    fileName: z.preprocess(trimmedEmptyToNull, z.string().nullable().default(null)),
+    fileSize: z.preprocess(
+      (value) => (value === "" || value === undefined ? null : value),
+      z.number().int().positive().nullable(),
+    ),
     // Trimmed, non-empty, deduped (order preserved) — dedupe keeps Prisma
     // `connectOrCreate` from receiving the same tag name twice.
     tags: z
@@ -62,6 +72,23 @@ export const createItemSchema = z
           code: "custom",
           path: ["url"],
           message: "Enter a valid URL",
+        });
+      }
+      return;
+    }
+    if (data.itemType === "file" || data.itemType === "image") {
+      if (data.fileUrl === null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["fileUrl"],
+          message: "Upload a file first",
+        });
+      }
+      if (data.fileName === null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["fileName"],
+          message: "File name is required",
         });
       }
       return;

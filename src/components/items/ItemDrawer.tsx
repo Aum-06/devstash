@@ -13,6 +13,7 @@ import {
   Check,
   Copy,
   Code,
+  Download,
   ExternalLink,
   FileText,
   Folder,
@@ -56,6 +57,7 @@ import {
   isValidHttpUrl,
   parseTagsInput,
   showsContentField,
+  showsFileField,
   showsLanguageField,
   showsMarkdownField,
   showsUrlField,
@@ -590,7 +592,10 @@ function ItemDetailBody({ detail }: { detail: ItemDetail }) {
           </p>
         )
       ) : null}
-      {detail.fileName || detail.fileUrl ? (
+      {showsFileField(detail.itemType.name) &&
+      (detail.fileName || detail.fileUrl) ? (
+        <FileAttachment detail={detail} />
+      ) : detail.fileName || detail.fileUrl ? (
         <p className="mt-4 flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm">
           <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate">{detail.fileName ?? detail.fileUrl}</span>
@@ -610,6 +615,42 @@ function ItemDetailBody({ detail }: { detail: ItemDetail }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function FileAttachment({ detail }: { detail: ItemDetail }) {
+  const isImage = detail.itemType.name.toLowerCase() === "image";
+  const downloadHref = `/api/items/${detail.id}/download`;
+  return (
+    <div className="mt-4">
+      {isImage ? (
+        <div className="overflow-hidden rounded-xl border">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`${downloadHref}?disposition=inline`}
+            alt={detail.title}
+            className="max-h-64 w-full bg-muted/30 object-contain"
+          />
+        </div>
+      ) : null}
+      <p className="mt-2 flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm">
+        <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <span className="truncate">{detail.fileName ?? detail.fileUrl}</span>
+        {detail.fileSize != null && (
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+            {formatFileSize(detail.fileSize)}
+          </span>
+        )}
+      </p>
+      <a
+        href={downloadHref}
+        download={detail.fileName ?? "download"}
+        className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-500 px-3 py-2 text-sm font-semibold text-white hover:brightness-110 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <Download aria-hidden="true" className="size-4" />
+        Download
+      </a>
     </div>
   );
 }

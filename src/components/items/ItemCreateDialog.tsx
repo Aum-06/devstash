@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { createItem as createItemAction } from "@/actions/items";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/items/CodeEditor";
+import { FileUpload, type UploadedFile } from "@/components/items/FileUpload";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import {
   Dialog,
@@ -34,6 +35,7 @@ import {
   isValidHttpUrl,
   parseTagsInput,
   showsContentField,
+  showsFileField,
   showsLanguageField,
   showsMarkdownField,
   showsUrlField,
@@ -41,12 +43,14 @@ import {
 import { logger } from "@/lib/logger";
 import { cn } from "@/lib/utils";
 
-/** Static icon lookup for the five creatable types (no render-time creation). */
+/** Static icon lookup for the seven creatable types (no render-time creation). */
 const CREATE_TYPE_COMPONENTS = {
   snippet: ITEM_TYPE_ICONS.Code,
   prompt: ITEM_TYPE_ICONS.Sparkles,
   command: ITEM_TYPE_ICONS.Terminal,
   note: ITEM_TYPE_ICONS.StickyNote,
+  file: ITEM_TYPE_ICONS.File,
+  image: ITEM_TYPE_ICONS.Image,
   link: ITEM_TYPE_ICONS.Link,
 } as const;
 
@@ -56,6 +60,8 @@ const CREATE_TYPE_COLORS: Record<CreateItemTypeName, string> = {
   prompt: "#8b5cf6",
   command: "#f97316",
   note: "#fde047",
+  file: "#6b7280",
+  image: "#ec4899",
   link: "#10b981",
 };
 
@@ -65,6 +71,8 @@ const CREATE_TYPE_HINTS: Record<CreateItemTypeName, string> = {
   prompt: "Save an AI prompt.",
   command: "Save a terminal command.",
   note: "Save a quick note.",
+  file: "Upload a document or data file.",
+  image: "Upload an image.",
   link: "Save a URL to your stash.",
 };
 
@@ -110,10 +118,12 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [itemType, setItemType] = useState<CreateItemTypeName>("snippet");
   const [fields, setFields] = useState<CreateFields>(EMPTY_CREATE_FIELDS);
+  const [uploaded, setUploaded] = useState<UploadedFile | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
     title?: string;
     content?: string;
     url?: string;
+    file?: string;
   }>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -121,6 +131,7 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
   const openCreate = useCallback((defaultType?: CreateItemTypeName) => {
     setItemType(defaultType ?? "snippet");
     setFields(EMPTY_CREATE_FIELDS);
+    setUploaded(null);
     setFieldErrors({});
     setSaveError(null);
     setOpen(true);
@@ -133,6 +144,7 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
 
   const handleTypeChange = useCallback((next: CreateItemTypeName) => {
     setItemType(next);
+    setUploaded(null);
     setFieldErrors({});
     setSaveError(null);
   }, []);
@@ -145,9 +157,16 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
     if (saving) return;
     // Client-side checks mirror the server schema so mistakes surface
     // instantly — Zod in the action stays the source of truth.
-    const errors: { title?: string; content?: string; url?: string } = {};
+    const errors: {
+      title?: string;
+      content?: string;
+      url?: string;
+      file?: string;
+    } = {};
     if (fields.title.trim() === "") errors.title = "Title is required";
-    if (showsUrlField(itemType)) {
+    if (showsFileField(itemType)) {
+      if (!uploaded) errors.file = "Upload a file first";
+    } else if (showsUrlField(itemType)) {
       if (fields.url.trim() === "") errors.url = "URL is required";
       else if (!isValidHttpUrl(fields.url.trim())) errors.url = "Enter a valid URL";
     } else {
@@ -167,6 +186,9 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
           content: fields.content,
           url: fields.url,
           language: fields.language,
+          fileUrl: uploaded?.key ?? "",
+          fileName: uploaded?.fileName ?? "",
+          fileSize: uploaded?.fileSize ?? null,
           tags: parseTagsInput(fields.tags),
         });
         if (result.success) {
@@ -183,9 +205,12 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
         setSaving(false);
       }
     })();
-  }, [fields, itemType, router, saving]);
+  }, [fields, itemType, router, saving, uploaded]);
 
-  const createDisabled = fields.title.trim() === "" || saving;
+  const createDisabled =
+    fields.title.trim() === "" ||
+    saving ||
+    (showsFileField(itemType) && !uploaded);
   const TypeIcon = CREATE_TYPE_COMPONENTS[itemType];
   const typeColor = CREATE_TYPE_COLORS[itemType];
 
@@ -222,7 +247,7 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
           <div
             role="group"
             aria-label="Item type"
-            className="grid grid-cols-5 gap-1.5"
+            className="grid grid-cols-4 gap-1.5 sm:grid-cols-7"
           >
             {CREATABLE_ITEM_TYPES.map((name) => {
               const Icon = CREATE_TYPE_COMPONENTS[name];
@@ -309,7 +334,23 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          {showsContentField(itemType) ? (
+          {showsFileField(itemType) ? (
+            <div>
+              <FileUpload
+                key={itemType}
+                kind={itemType as "file" | "image"}
+                value={uploaded}
+                onUploaded={setUploaded}
+                onClear={() => setUploaded(null)}
+                disabled={saving}
+              />
+              {fieldErrors.file && (
+                <p role="alert" className="mt-1 text-xs text-red-400">
+                  {fieldErrors.file}
+                </p>
+              )}
+            </div>
+          ) : showsContentField(itemType) ? (
             showsLanguageField(itemType) ? (
               <div>
                 <span

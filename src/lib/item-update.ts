@@ -3,6 +3,7 @@ import { z } from "zod";
 /** Item types (lowercase names) that show each type-specific edit field. */
 const CONTENT_FIELD_TYPES = new Set(["snippet", "prompt", "command", "note"]);
 const LANGUAGE_FIELD_TYPES = new Set(["snippet", "command"]);
+const FILE_FIELD_TYPES = new Set(["file", "image"]);
 const MARKDOWN_FIELD_TYPES = new Set(["prompt", "note"])
 
 /** Blank strings become `null` (value otherwise untouched — keeps code whitespace). */
@@ -106,4 +107,9 @@ export function showsMarkdownField(typeName: string): boolean {
 /** URL input applies to links only. */
 export function showsUrlField(typeName: string): boolean {
   return typeName.toLowerCase() === "link";
+}
+
+/** File upload applies to file/image types (R2-backed). */
+export function showsFileField(typeName: string): boolean {
+  return FILE_FIELD_TYPES.has(typeName.toLowerCase());
 }
