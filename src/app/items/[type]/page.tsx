@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { Code, Plus } from "lucide-react";
 
 import { auth } from "@/auth";
+import { FileRow } from "@/components/items/FileRow";
 import { ItemCard } from "@/components/items/ItemCard";
 import { ImageThumbnailCard } from "@/components/items/ImageThumbnailCard";
 import { ItemCardDrawerTrigger } from "@/components/items/ItemCardDrawerTrigger";
@@ -68,7 +69,9 @@ export default async function ItemsByTypePage({ params }: ItemsByTypePageProps) 
   }
 
   const items = await getItemsByType(userId, itemType.id);
-  const isImageType = itemType.name.toLowerCase() === "image";
+  const typeName = itemType.name.toLowerCase();
+  const isImageType = typeName === "image";
+  const isFileType = typeName === "file";
   const plural = formatTypeLabel(itemType.name, { plural: true });
   const pluralLower = plural.toLowerCase();
   const singularLower = formatTypeLabel(itemType.name).toLowerCase();
@@ -108,6 +111,14 @@ export default async function ItemsByTypePage({ params }: ItemsByTypePageProps) 
             )}
           </CardContent>
         </Card>
+      ) : isFileType ? (
+        <div className="mt-4 flex flex-col gap-2">
+          {items.map((item) => (
+            <ItemCardDrawerTrigger key={item.id} item={item}>
+              <FileRow item={item} />
+            </ItemCardDrawerTrigger>
+          ))}
+        </div>
       ) : (
         <div
           className={

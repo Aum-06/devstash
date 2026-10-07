@@ -21,6 +21,8 @@ export interface DashboardItemWithType {
   isFavorite: boolean;
   createdAt: Date;
   updatedAt: Date;
+  fileName: string | null;
+  fileSize: number | null;
   itemType: DashboardItemTypeInfo;
   collectionName: string | null;
 }
@@ -84,6 +86,8 @@ type ItemWithRelations = {
   isFavorite: boolean;
   createdAt: Date;
   updatedAt: Date;
+  fileName: string | null;
+  fileSize: number | null;
   itemType: DashboardItemTypeInfo;
   collections: Array<{ collection: { id: string; name: string } }>;
 };
@@ -139,6 +143,8 @@ export function toDashboardItem(item: ItemWithRelations): DashboardItemWithType 
     isFavorite: item.isFavorite,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
+    fileName: item.fileName,
+    fileSize: item.fileSize,
     itemType: item.itemType,
     collectionName: item.collections[0]?.collection.name ?? null,
   };
