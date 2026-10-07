@@ -13,6 +13,7 @@ import { toast } from "sonner";
 
 import { createItem as createItemAction } from "@/actions/items";
 import { Button } from "@/components/ui/button";
+import { CodeEditor } from "@/components/items/CodeEditor";
 import {
   Dialog,
   DialogContent,
@@ -307,6 +308,31 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
           </div>
 
           {showsContentField(itemType) ? (
+            showsLanguageField(itemType) ? (
+              <div>
+                <span
+                  id="item-create-content-label"
+                  className={CREATE_LABEL_CLASSES}
+                >
+                  Content
+                </span>
+                <CodeEditor
+                  value={fields.content}
+                  language={fields.language}
+                  displayLanguage={
+                    fields.language.trim() || formatTypeLabel(itemType)
+                  }
+                  readOnly={saving}
+                  onChange={(value) => handleFieldChange("content", value)}
+                  ariaLabel="Content"
+                />
+                {fieldErrors.content && (
+                  <p role="alert" className="mt-1 text-xs text-red-400">
+                    {fieldErrors.content}
+                  </p>
+                )}
+              </div>
+            ) : (
             <div>
               <div className="overflow-hidden rounded-xl border transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
                 <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
@@ -342,6 +368,7 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
                 </p>
               )}
             </div>
+            )
           ) : (
             <div>
               <label htmlFor="item-create-url" className={CREATE_LABEL_CLASSES}>

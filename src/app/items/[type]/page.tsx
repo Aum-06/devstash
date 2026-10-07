@@ -73,15 +73,23 @@ export default async function ItemsByTypePage({ params }: ItemsByTypePageProps) 
 
   return (
     <section aria-label={`${plural} items`}>
-      <div>
-        <p className="text-xs font-semibold tracking-[0.2em] text-muted-foreground">LIBRARY</p>
-        <h1 className="mt-2 flex items-center gap-2 text-3xl font-bold tracking-tight">
-          <TypeIcon icon={itemType.icon} color={itemType.color} className="size-7" />
-          {plural}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {items.length === 1 ? `1 ${singularLower}` : `${items.length} ${pluralLower}`} in your stash.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold tracking-[0.2em] text-muted-foreground">LIBRARY</p>
+          <h1 className="mt-2 flex items-center gap-2 text-3xl font-bold tracking-tight">
+            <TypeIcon icon={itemType.icon} color={itemType.color} className="size-7" />
+            {plural}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {items.length === 1 ? `1 ${singularLower}` : `${items.length} ${pluralLower}`} in your stash.
+          </p>
+        </div>
+        {items.length > 0 && isCreatableItemType(itemType.name) && (
+          <ItemCreateButton defaultType={itemType.name} className="mt-1 shrink-0">
+            <Plus aria-hidden="true" />
+            New {singularLower}
+          </ItemCreateButton>
+        )}
       </div>
 
       {items.length === 0 ? (
