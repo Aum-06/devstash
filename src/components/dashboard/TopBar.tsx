@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { LogOut, PanelLeft, Search, UserRound } from "lucide-react";
+import { FolderPlus, LogOut, PanelLeft, Plus, Search, UserRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useCollectionCreate } from "@/components/collections/CollectionCreateDialog";
+import { useItemCreate } from "@/components/items/ItemCreateDialog";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DEMO_USER_EMAIL } from "@/lib/constants";
@@ -32,6 +34,8 @@ export function TopBar({ onToggleSidebar, user }: TopBarProps) {
   const [query, setQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const { openCreate } = useCollectionCreate();
+  const { openCreate: openItemCreate } = useItemCreate();
   const inputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -78,7 +82,7 @@ export function TopBar({ onToggleSidebar, user }: TopBarProps) {
   }
 
   return (
-    <header className="flex h-16 items-center gap-2 border-b px-4">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-background px-4">
       {onToggleSidebar && (
         <Button type="button" variant="ghost" size="icon" onClick={onToggleSidebar} aria-label="Toggle sidebar" aria-controls="dashboard-sidebar">
           <PanelLeft aria-hidden="true" />
@@ -107,6 +111,25 @@ export function TopBar({ onToggleSidebar, user }: TopBarProps) {
         </kbd>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1">
+        <Button
+          type="button"
+          onClick={() => openItemCreate()}
+          aria-label="New item"
+          className="mr-1 shrink-0 bg-gradient-to-r from-violet-600 to-purple-500 font-semibold text-white shadow-lg shadow-purple-500/25 hover:brightness-110"
+        >
+          <Plus aria-hidden="true" />
+          <span className="hidden md:inline">New item</span>
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={openCreate}
+          aria-label="New collection"
+          className="mr-1 shrink-0"
+        >
+          <FolderPlus aria-hidden="true" />
+          <span className="hidden md:inline">New collection</span>
+        </Button>
         <div ref={menuRef} className="relative shrink-0">
           <button
             type="button"

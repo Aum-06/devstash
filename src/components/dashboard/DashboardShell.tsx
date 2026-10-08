@@ -4,6 +4,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 import { AppSidebar } from "@/components/dashboard/AppSidebar";
+import { CollectionCreateProvider } from "@/components/collections/CollectionCreateDialog";
 import { ItemCreateProvider } from "@/components/items/ItemCreateDialog";
 import { ItemDrawerProvider } from "@/components/items/ItemDrawer";
 import type { SidebarCollection } from "@/lib/db/collections";
@@ -73,12 +74,14 @@ export function DashboardShell({ children, sidebarData, user }: DashboardShellPr
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar onToggleSidebar={handleToggleSidebar} user={user} />
-        <main className="flex-1 p-6">
-          <ItemCreateProvider>
-            <ItemDrawerProvider>{children}</ItemDrawerProvider>
-          </ItemCreateProvider>
-        </main>
+        <ItemCreateProvider>
+          <CollectionCreateProvider>
+            <TopBar onToggleSidebar={handleToggleSidebar} user={user} />
+            <main className="flex-1 p-6">
+              <ItemDrawerProvider>{children}</ItemDrawerProvider>
+            </main>
+          </CollectionCreateProvider>
+        </ItemCreateProvider>
       </div>
     </div>
   );

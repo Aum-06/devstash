@@ -1,5 +1,28 @@
-import { describe, it, expect } from "vitest";
-import { rankTypesByFrequency } from "./collections";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import { createCollection, rankTypesByFrequency } from "./collections";
+
+const mocks = vi.hoisted(() => ({
+  collectionCreate: vi.fn(),
+  loggerError: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    collection: {
+      create: mocks.collectionCreate,
+      findMany: vi.fn(),
+      count: vi.fn(),
+    },
+  },
+}));
+
+vi.mock("@/lib/logger", () => ({
+  logger: {
+    error: mocks.loggerError,
+    warn: vi.fn(),
+    info: vi.fn(),
+  },
+}));
 
 describe("rankTypesByFrequency", () => {
   it("ranks types by frequency descending", () => {
@@ -30,5 +53,70 @@ describe("rankTypesByFrequency", () => {
     const ranked = rankTypesByFrequency(row);
     expect(ranked).toHaveLength(1);
     expect(ranked[0]!.info.name).toBe("link");
+  });
+});
+
+describe("createCollection", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const createdRow = {
+    id: "col1",
+    name: "React Patterns",
+    description: "Useful React patterns",
+    isFavorite: false,
+    createdAt: new Date("2026-10-08T10:00:00Z"),
+    updatedAt: new Date("2026-10-08T10:00:00Z"),
+  };
+
+  it("creates the collection scoped to the user", async () => {
+    mocks.collectionCreate.mockResolvedValue(createdRow);
+
+    const result = await createCollection("user1", {
+      name: "React Patterns",
+      description: "Useful React patterns",
+    });
+
+    expect(mocks.collectionCreate).toHaveBeenCalledWith({
+      data: {
+        userId: "user1",
+        name: "React Patterns",
+        description: "Useful React patterns",
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        isFavorite: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    expect(result).toEqual(createdRow);
+  });
+
+  it("creates without a description", async () => {
+    mocks.collectionCreate.mockResolvedValue({ ...createdRow, description: null });
+
+    const result = await createCollection("user1", {
+      name: "AI Workflows",
+      description: null,
+    });
+
+    const createArg = mocks.collectionCreate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(createArg.data).toMatchObject({ userId: "user1", description: null });
+    expect(result?.description).toBeNull();
+  });
+
+  it("throws DB errors so the action can map them to a generic message", async () => {
+    mocks.collectionCreate.mockRejectedValue(new Error("pooler hiccup"));
+
+    await expect(
+      createCollection("user1", { name: "DevOps", description: null }),
+    ).rejects.toThrow("pooler hiccup");
+    expect(mocks.loggerError).toHaveBeenCalled();
   });
 });
