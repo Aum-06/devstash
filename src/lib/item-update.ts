@@ -53,6 +53,14 @@ export const updateItemSchema = z.object({
   tags: z
     .array(z.string().trim().min(1, "Tags must not be empty"))
     .transform((names) => [...new Set(names)]),
+  // Optional so partial updates leave memberships untouched — when present
+  // the query replaces memberships wholesale (same set semantics as tags).
+  // Ownership is enforced in the query (only the viewer's own collections
+  // are connected, anything else is silently dropped).
+  collectionIds: z
+    .array(z.string().trim().min(1, "Collection ids must not be empty"))
+    .transform((ids) => [...new Set(ids)])
+    .optional(),
 });
 
 export type UpdateItemInput = z.infer<typeof updateItemSchema>;

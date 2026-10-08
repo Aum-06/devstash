@@ -1,8 +1,13 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { createCollection, rankTypesByFrequency } from "./collections";
+import {
+  createCollection,
+  getCollectionOptions,
+  rankTypesByFrequency,
+} from "./collections";
 
 const mocks = vi.hoisted(() => ({
   collectionCreate: vi.fn(),
+  collectionFindMany: vi.fn(),
   loggerError: vi.fn(),
 }));
 
@@ -10,7 +15,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     collection: {
       create: mocks.collectionCreate,
-      findMany: vi.fn(),
+      findMany: mocks.collectionFindMany,
       count: vi.fn(),
     },
   },
@@ -117,6 +122,40 @@ describe("createCollection", () => {
     await expect(
       createCollection("user1", { name: "DevOps", description: null }),
     ).rejects.toThrow("pooler hiccup");
+    expect(mocks.loggerError).toHaveBeenCalled();
+  });
+});
+
+describe("getCollectionOptions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns the user's collections ordered by name", async () => {
+    mocks.collectionFindMany.mockResolvedValue([
+      { id: "c2", name: "Beta" },
+      { id: "c1", name: "Alpha" },
+    ]);
+
+    const result = await getCollectionOptions("user1");
+
+    expect(mocks.collectionFindMany).toHaveBeenCalledWith({
+      where: { userId: "user1" },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    });
+    expect(result).toEqual([
+      { id: "c2", name: "Beta" },
+      { id: "c1", name: "Alpha" },
+    ]);
+  });
+
+  it("returns an empty list when the query fails", async () => {
+    mocks.collectionFindMany.mockRejectedValue(new Error("pooler hiccup"));
+
+    const result = await getCollectionOptions("user1");
+
+    expect(result).toEqual([]);
     expect(mocks.loggerError).toHaveBeenCalled();
   });
 });

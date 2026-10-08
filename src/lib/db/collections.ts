@@ -51,6 +51,17 @@ export interface CreatedCollection {
   updatedAt: Date;
 }
 
+export interface CollectionOption {
+  id: string;
+  name: string;
+}
+
+/**
+ * All of a user's collections (id + name, alphabetical) for the item
+ * create/edit collection pickers. Uncapped — the picker needs the full
+ * list, unlike the sidebar/dashboard queries above.
+ */
+
 /**
  * Create one collection for a user. Only the two user-editable columns
  * (`name`, `description`) are written — new collections start unfavorited.
@@ -210,6 +221,22 @@ export async function getSidebarCollections(
     // Intentional resilience: sidebar renders without collections.
     logger.error("[db] getSidebarCollections failed", error);
     return { favorites: [], recents: [] };
+  }
+}
+
+export async function getCollectionOptions(
+  userId: string,
+): Promise<CollectionOption[]> {
+  try {
+    return await prisma.collection.findMany({
+      where: { userId },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    });
+  } catch (error) {
+    // Intentional resilience: pickers render with an empty list.
+    logger.error("[db] getCollectionOptions failed", error);
+    return [];
   }
 }
 

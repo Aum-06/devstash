@@ -177,6 +177,26 @@ describe("createItemSchema", () => {
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.tags).toEqual(["b", "a"]);
   });
+
+  it("leaves collectionIds undefined when omitted", () => {
+    const result = createItemSchema.safeParse(snippet);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.collectionIds).toBeUndefined();
+  });
+
+  it("accepts collection ids and dedupes them", () => {
+    const result = createItemSchema.safeParse({
+      ...snippet,
+      collectionIds: ["c1", "c2", "c1"],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.collectionIds).toEqual(["c1", "c2"]);
+  });
+
+  it("rejects blank collection ids", () => {
+    const result = createItemSchema.safeParse({ ...snippet, collectionIds: ["   "] });
+    expect(result.success).toBe(false);
+  });
 });
 
 describe("isCreatableItemType", () => {

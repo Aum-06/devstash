@@ -328,11 +328,32 @@ export const getItemStats = cache(async (userId: string): Promise<ItemStats> => 
 });
 
 /**
+ * Narrow requested collection ids to the ones the user actually owns.
+ * Silently drops anything else (no enumeration — same pattern as the
+ * per-item ownership checks). Skips the lookup entirely when empty so
+ * callers without collections pay no extra query.
+ */
+async function resolveOwnedCollectionIds(
+  userId: string,
+  ids: string[],
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const owned = await prisma.collection.findMany({
+    where: { id: { in: ids }, userId },
+    select: { id: true },
+  });
+  const ownedSet = new Set(owned.map((collection) => collection.id));
+  return ids.filter((id) => ownedSet.has(id));
+}
+
+/**
  * Update one item (per-user scoped). Returns `null` when the item doesn't
  * exist or belongs to someone else. Tags are replaced wholesale: all
  * existing links are disconnected and the new names are connected-or-created
- * (`Tag.name` is globally unique). Returns the updated `ItemDetail` so the
- * drawer can refresh without a second fetch. Unlike the read helpers above,
+ * (`Tag.name` is globally unique). Collections are replaced the same way
+ * when `collectionIds` is present (omitted → memberships untouched).
+ * Returns the updated `ItemDetail` so the drawer can refresh without a
+ * second fetch. Unlike the read helpers above,
  * DB failures throw — the server action maps them to a generic error instead
  * of conflating them with "not found".
  */
@@ -348,6 +369,10 @@ export async function updateItem(
   if (!existing) return null;
 
   try {
+    const ownedCollectionIds =
+      data.collectionIds !== undefined
+        ? await resolveOwnedCollectionIds(userId, data.collectionIds)
+        : null;
     const item = await prisma.item.update({
       where: { id: itemId },
       data: {
@@ -363,6 +388,16 @@ export async function updateItem(
             create: { name },
           })),
         },
+        ...(ownedCollectionIds !== null
+          ? {
+              collections: {
+                deleteMany: {},
+                create: ownedCollectionIds.map((collectionId) => ({
+                  collection: { connect: { id: collectionId } },
+                })),
+              },
+            }
+          : {}),
       },
       include: {
         itemType: {
@@ -406,9 +441,10 @@ export async function updateItem(
  * Links store `URL` + `url`, file/image types store `FILE` + the uploaded R2
  * key (`fileUrl`) with the original name/size, every other creatable type
  * stores `TEXT` + `content`. Tags are connected-or-created (`Tag.name` is
- * globally unique). Returns the created `ItemDetail` so callers refresh
- * without a second fetch. DB failures throw — the server action maps them
- * to a generic error.
+ * globally unique). Selected collections are connected after narrowing them
+ * to the viewer's own (foreign ids are silently dropped). Returns the
+ * created `ItemDetail` so callers refresh without a second fetch. DB
+ * failures throw — the server action maps them to a generic error.
  */
 export async function createItem(
   userId: string,
@@ -423,6 +459,10 @@ export async function createItem(
   const isFileType = data.itemType === "file" || data.itemType === "image";
 
   try {
+    const ownedCollectionIds = await resolveOwnedCollectionIds(
+      userId,
+      data.collectionIds ?? [],
+    );
     const item = await prisma.item.create({
       data: {
         userId,
@@ -440,6 +480,11 @@ export async function createItem(
           connectOrCreate: data.tags.map((name) => ({
             where: { name },
             create: { name },
+          })),
+        },
+        collections: {
+          create: ownedCollectionIds.map((collectionId) => ({
+            collection: { connect: { id: collectionId } },
           })),
         },
       },

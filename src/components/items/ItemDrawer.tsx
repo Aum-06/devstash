@@ -50,7 +50,9 @@ import {
 } from "@/components/dashboard/dashboard-helpers";
 import { sanitizeColor } from "@/lib/constants";
 import type { DashboardItemWithType, ItemDetail } from "@/lib/db/items";
+import type { CollectionOption } from "@/lib/db/collections";
 import { CodeEditor } from "@/components/items/CodeEditor";
+import { CollectionDropdown } from "@/components/items/CollectionDropdown";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import {
   formatTagsForInput,
@@ -124,7 +126,13 @@ function isExternalHttpUrl(value: string): boolean {
   }
 }
 
-export function ItemDrawerProvider({ children }: { children: ReactNode }) {
+export function ItemDrawerProvider({
+  children,
+  collections,
+}: {
+  children: ReactNode;
+  collections?: CollectionOption[];
+}) {
   const [selection, setSelection] = useState<DrawerSelection | null>(null);
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [status, setStatus] = useState<DrawerStatus>("loading");
@@ -199,6 +207,7 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
           selection={selection}
           detail={detail}
           status={status}
+          collectionOptions={collections ?? []}
           onClose={closeItem}
           onRetry={retry}
           onSaved={updateDetail}
@@ -242,6 +251,7 @@ function ItemDrawerSheet({
   selection,
   detail,
   status,
+  collectionOptions,
   onClose,
   onRetry,
   onSaved,
@@ -250,6 +260,7 @@ function ItemDrawerSheet({
   selection: DrawerSelection;
   detail: ItemDetail | null;
   status: DrawerStatus;
+  collectionOptions: CollectionOption[];
   onClose: () => void;
   onRetry: () => void;
   onSaved: (item: ItemDetail) => void;
@@ -258,6 +269,7 @@ function ItemDrawerSheet({
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [fields, setFields] = useState<EditFields>(EMPTY_EDIT_FIELDS);
+  const [selectedCollections, setSelectedCollections] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<{ title?: string; url?: string }>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -285,6 +297,7 @@ function ItemDrawerSheet({
   const startEditing = (): void => {
     if (!detail) return;
     setFields(fieldsFromDetail(detail));
+    setSelectedCollections(detail.collections.map((collection) => collection.id));
     setFieldErrors({});
     setSaveError(null);
     setIsEditing(true);
@@ -352,6 +365,7 @@ function ItemDrawerSheet({
       url: fields.url,
       language: fields.language,
       tags: parseTagsInput(fields.tags),
+      collectionIds: selectedCollections,
     });
   };
 
@@ -476,6 +490,9 @@ function ItemDrawerSheet({
               fieldErrors={fieldErrors}
               saveError={saveError}
               saving={saving}
+              collectionOptions={collectionOptions}
+              selectedCollections={selectedCollections}
+              onCollectionsChange={setSelectedCollections}
               onChange={handleFieldChange}
             />
           ) : (
@@ -740,6 +757,9 @@ function ItemEditForm({
   fieldErrors,
   saveError,
   saving,
+  collectionOptions,
+  selectedCollections,
+  onCollectionsChange,
   onChange,
 }: {
   detail: ItemDetail;
@@ -747,10 +767,22 @@ function ItemEditForm({
   fieldErrors: { title?: string; url?: string };
   saveError: string | null;
   saving: boolean;
+  collectionOptions: CollectionOption[];
+  selectedCollections: string[];
+  onCollectionsChange: (next: string[]) => void;
   onChange: (field: keyof EditFields, value: string) => void;
 }) {
   const typeName = detail.itemType.name;
-  const collectionNames = detail.collections.map((collection) => collection.name);
+  // The item may belong to collections missing from the picker options
+  // (stale fetch) — include them so current memberships stay visible and
+  // are preserved on save.
+  const knownOptionIds = new Set(collectionOptions.map((option) => option.id));
+  const effectiveOptions: CollectionOption[] = [
+    ...collectionOptions,
+    ...detail.collections
+      .filter((collection) => !knownOptionIds.has(collection.id))
+      .map((collection) => ({ id: collection.id, name: collection.name })),
+  ];
 
   return (
     <div className="mt-3 space-y-4">
@@ -801,6 +833,14 @@ function ItemEditForm({
         />
         <p className="mt-1 text-xs text-muted-foreground">Comma-separated</p>
       </div>
+
+      <CollectionDropdown
+        id="item-edit-collections"
+        options={effectiveOptions}
+        selected={selectedCollections}
+        onChange={onCollectionsChange}
+        disabled={saving}
+      />
 
       {showsContentField(typeName) && (
         <div>
@@ -891,14 +931,6 @@ function ItemEditForm({
             Type
           </dt>
           <dd>{formatTypeLabel(typeName)}</dd>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <dt className="w-24 shrink-0 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-            Collections
-          </dt>
-          <dd className="truncate">
-            {collectionNames.length > 0 ? collectionNames.join(", ") : "Uncategorized"}
-          </dd>
         </div>
         <div className="flex items-baseline gap-2">
           <dt className="w-24 shrink-0 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">

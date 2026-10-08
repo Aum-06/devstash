@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import { createItem as createItemAction } from "@/actions/items";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/items/CodeEditor";
+import { CollectionDropdown } from "@/components/items/CollectionDropdown";
+import type { CollectionOption } from "@/lib/db/collections";
 import { FileUpload, type UploadedFile } from "@/components/items/FileUpload";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import {
@@ -113,12 +115,20 @@ const CREATE_LABEL_CLASSES =
 const CREATE_TEXTAREA_CLASSES =
   "flex min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50";
 
-export function ItemCreateProvider({ children }: { children: ReactNode }) {
+export function ItemCreateProvider({
+  children,
+  collections,
+}: {
+  children: ReactNode;
+  collections?: CollectionOption[];
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [itemType, setItemType] = useState<CreateItemTypeName>("snippet");
   const [fields, setFields] = useState<CreateFields>(EMPTY_CREATE_FIELDS);
   const [uploaded, setUploaded] = useState<UploadedFile | null>(null);
+  const [selectedCollections, setSelectedCollections] = useState<string[]>([]);
+  const collectionOptions = collections ?? [];
   const [fieldErrors, setFieldErrors] = useState<{
     title?: string;
     content?: string;
@@ -132,6 +142,7 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
     setItemType(defaultType ?? "snippet");
     setFields(EMPTY_CREATE_FIELDS);
     setUploaded(null);
+    setSelectedCollections([]);
     setFieldErrors({});
     setSaveError(null);
     setOpen(true);
@@ -190,6 +201,7 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
           fileName: uploaded?.fileName ?? "",
           fileSize: uploaded?.fileSize ?? null,
           tags: parseTagsInput(fields.tags),
+          collectionIds: selectedCollections,
         });
         if (result.success) {
           toast.success("Item created");
@@ -205,7 +217,7 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
         setSaving(false);
       }
     })();
-  }, [fields, itemType, router, saving, uploaded]);
+  }, [fields, itemType, router, saving, selectedCollections, uploaded]);
 
   const createDisabled =
     fields.title.trim() === "" ||
@@ -333,6 +345,14 @@ export function ItemCreateProvider({ children }: { children: ReactNode }) {
               <p className="mt-1 text-xs text-muted-foreground">Comma-separated</p>
             </div>
           </div>
+
+          <CollectionDropdown
+            id="item-create-collections"
+            options={collectionOptions}
+            selected={selectedCollections}
+            onChange={setSelectedCollections}
+            disabled={saving}
+          />
 
           {showsFileField(itemType) ? (
             <div>

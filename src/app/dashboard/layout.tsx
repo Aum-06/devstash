@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
-import { getSidebarCollections } from "@/lib/db/collections";
+import { getCollectionOptions, getSidebarCollections } from "@/lib/db/collections";
 import { getSidebarItemTypes } from "@/lib/db/item-types";
 import { getItemStats } from "@/lib/db/items";
 import { DASHBOARD_LIMITS } from "@/lib/constants";
@@ -28,11 +28,13 @@ export default async function DashboardLayout({
     redirect("/sign-in");
   }
 
-  const [itemTypes, { favorites, recents }, { total }] = await Promise.all([
-    getSidebarItemTypes(userId),
-    getSidebarCollections(userId, DASHBOARD_LIMITS.sidebarRecentCollections),
-    getItemStats(userId),
-  ]);
+  const [itemTypes, { favorites, recents }, { total }, collectionOptions] =
+    await Promise.all([
+      getSidebarItemTypes(userId),
+      getSidebarCollections(userId, DASHBOARD_LIMITS.sidebarRecentCollections),
+      getItemStats(userId),
+      getCollectionOptions(userId),
+    ]);
 
   // Session user for shell chrome; null only if the provider omitted fields.
   const user = session.user.email
@@ -47,6 +49,7 @@ export default async function DashboardLayout({
         favoriteCollections: favorites,
         recentCollections: recents,
       }}
+      collectionOptions={collectionOptions}
       user={user}
     >
       {children}

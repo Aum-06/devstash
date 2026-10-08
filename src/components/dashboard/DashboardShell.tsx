@@ -7,7 +7,7 @@ import { AppSidebar } from "@/components/dashboard/AppSidebar";
 import { CollectionCreateProvider } from "@/components/collections/CollectionCreateDialog";
 import { ItemCreateProvider } from "@/components/items/ItemCreateDialog";
 import { ItemDrawerProvider } from "@/components/items/ItemDrawer";
-import type { SidebarCollection } from "@/lib/db/collections";
+import type { SidebarCollection, CollectionOption } from "@/lib/db/collections";
 import type { SidebarItemType } from "@/lib/db/item-types";
 import type { TopBarUser } from "@/types/user";
 import { TopBar } from "@/components/dashboard/TopBar";
@@ -28,9 +28,15 @@ interface DashboardShellProps {
   children: ReactNode;
   sidebarData: SidebarData;
   user?: TopBarUser | null;
+  collectionOptions?: CollectionOption[];
 }
 
-export function DashboardShell({ children, sidebarData, user }: DashboardShellProps) {
+export function DashboardShell({
+  children,
+  sidebarData,
+  user,
+  collectionOptions,
+}: DashboardShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const isDesktop = useMediaQuery(DASHBOARD_BREAKPOINT_QUERY);
@@ -74,11 +80,13 @@ export function DashboardShell({ children, sidebarData, user }: DashboardShellPr
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <ItemCreateProvider>
+        <ItemCreateProvider collections={collectionOptions ?? []}>
           <CollectionCreateProvider>
             <TopBar onToggleSidebar={handleToggleSidebar} user={user} />
             <main className="flex-1 p-6">
-              <ItemDrawerProvider>{children}</ItemDrawerProvider>
+              <ItemDrawerProvider collections={collectionOptions ?? []}>
+                {children}
+              </ItemDrawerProvider>
             </main>
           </CollectionCreateProvider>
         </ItemCreateProvider>
