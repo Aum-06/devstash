@@ -104,6 +104,26 @@ describe("updateItemSchema", () => {
     const bad = updateItemSchema.safeParse({ ...base, tags: ["   "] });
     expect(bad.success).toBe(false);
   });
+
+  it("leaves collectionIds undefined when omitted (memberships untouched)", () => {
+    const result = updateItemSchema.safeParse(base);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.collectionIds).toBeUndefined();
+  });
+
+  it("accepts collection ids and dedupes them", () => {
+    const result = updateItemSchema.safeParse({
+      ...base,
+      collectionIds: ["c1", "c2", "c1"],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.collectionIds).toEqual(["c1", "c2"]);
+  });
+
+  it("rejects blank collection ids", () => {
+    const result = updateItemSchema.safeParse({ ...base, collectionIds: ["   "] });
+    expect(result.success).toBe(false);
+  });
 });
 
 describe("updateItemFlagSchema", () => {

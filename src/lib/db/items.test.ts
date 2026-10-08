@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createItem, deleteItem, toDashboardItem, toItemDetail } from "./items";
+import { createItem, deleteItem, toDashboardItem, toItemDetail, updateItem } from "./items";
 
 const mocks = vi.hoisted(() => ({
   itemFindFirst: vi.fn(),
   itemDelete: vi.fn(),
   itemCreate: vi.fn(),
+  itemUpdate: vi.fn(),
+  collectionFindMany: vi.fn(),
   itemTypeFindFirst: vi.fn(),
   loggerError: vi.fn(),
   loggerWarn: vi.fn(),
@@ -17,8 +19,10 @@ vi.mock("@/lib/prisma", () => ({
       findFirst: mocks.itemFindFirst,
       delete: mocks.itemDelete,
       create: mocks.itemCreate,
+      update: mocks.itemUpdate,
     },
     itemType: { findFirst: mocks.itemTypeFindFirst },
+    collection: { findMany: mocks.collectionFindMany },
   },
 }));
 
@@ -342,6 +346,170 @@ describe("createItem", () => {
       }),
     ).rejects.toThrow("pooler hiccup");
     expect(mocks.loggerError).toHaveBeenCalled();
+  });
+
+  it("connects owned collections and drops foreign ids", async () => {
+    mocks.itemTypeFindFirst.mockResolvedValue({ id: "t1" });
+    mocks.collectionFindMany.mockResolvedValue([{ id: "c1" }]);
+    mocks.itemCreate.mockResolvedValue({
+      ...createdRow,
+      collections: [{ collection: { id: "c1", name: "Alpha" } }],
+    });
+
+    const result = await createItem("user1", {
+      itemType: "snippet",
+      title: "My snippet",
+      description: null,
+      content: "console.log(1)",
+      url: null,
+      language: null,
+      fileUrl: null,
+      fileName: null,
+      fileSize: null,
+      tags: [],
+      collectionIds: ["c1", "c2"],
+    });
+
+    expect(mocks.collectionFindMany).toHaveBeenCalledWith({
+      where: { id: { in: ["c1", "c2"] }, userId: "user1" },
+      select: { id: true },
+    });
+    const createArg = mocks.itemCreate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(createArg.data).toMatchObject({
+      collections: { create: [{ collection: { connect: { id: "c1" } } }] },
+    });
+    expect(result?.collections).toEqual([{ id: "c1", name: "Alpha" }]);
+  });
+
+  it("skips the ownership lookup when no collections are selected", async () => {
+    mocks.itemTypeFindFirst.mockResolvedValue({ id: "t1" });
+    mocks.itemCreate.mockResolvedValue(createdRow);
+
+    await createItem("user1", {
+      itemType: "snippet",
+      title: "My snippet",
+      description: null,
+      content: "console.log(1)",
+      url: null,
+      language: null,
+      fileUrl: null,
+      fileName: null,
+      fileSize: null,
+      tags: [],
+    });
+
+    expect(mocks.collectionFindMany).not.toHaveBeenCalled();
+    const createArg = mocks.itemCreate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(createArg.data).toMatchObject({ collections: { create: [] } });
+  });
+});
+
+describe("updateItem collections", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const updateBase = {
+    title: "My snippet",
+    description: null,
+    content: "console.log(1)",
+    url: null,
+    language: "typescript",
+    tags: [] as string[],
+  };
+
+  const updatedRow = {
+    id: "item1",
+    title: "My snippet",
+    description: null,
+    content: "console.log(1)",
+    contentType: "TEXT",
+    url: null,
+    fileUrl: null,
+    fileName: null,
+    fileSize: null,
+    language: "typescript",
+    isPinned: false,
+    isFavorite: false,
+    createdAt: new Date("2026-09-18T10:00:00Z"),
+    updatedAt: new Date("2026-09-18T12:00:00Z"),
+    itemType: { id: "t1", name: "snippet", icon: "Code", color: "#3b82f6" },
+    collections: [] as Array<{ collection: { id: string; name: string } }>,
+    tags: [],
+  };
+
+  it("replaces memberships when collectionIds are present", async () => {
+    mocks.itemFindFirst.mockResolvedValue({ id: "item1" });
+    mocks.collectionFindMany.mockResolvedValue([{ id: "c1" }]);
+    mocks.itemUpdate.mockResolvedValue({
+      ...updatedRow,
+      collections: [{ collection: { id: "c1", name: "Alpha" } }],
+    });
+
+    const result = await updateItem("user1", "item1", {
+      ...updateBase,
+      collectionIds: ["c1", "c2"],
+    });
+
+    expect(mocks.collectionFindMany).toHaveBeenCalledWith({
+      where: { id: { in: ["c1", "c2"] }, userId: "user1" },
+      select: { id: true },
+    });
+    const updateArg = mocks.itemUpdate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(updateArg.data).toMatchObject({
+      collections: {
+        deleteMany: {},
+        create: [{ collection: { connect: { id: "c1" } } }],
+      },
+    });
+    expect(result?.collections).toEqual([{ id: "c1", name: "Alpha" }]);
+  });
+
+  it("clears memberships when collectionIds are empty", async () => {
+    mocks.itemFindFirst.mockResolvedValue({ id: "item1" });
+    mocks.itemUpdate.mockResolvedValue(updatedRow);
+
+    await updateItem("user1", "item1", { ...updateBase, collectionIds: [] });
+
+    expect(mocks.collectionFindMany).not.toHaveBeenCalled();
+    const updateArg = mocks.itemUpdate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(updateArg.data).toMatchObject({
+      collections: { deleteMany: {}, create: [] },
+    });
+  });
+
+  it("leaves memberships untouched when collectionIds are omitted", async () => {
+    mocks.itemFindFirst.mockResolvedValue({ id: "item1" });
+    mocks.itemUpdate.mockResolvedValue(updatedRow);
+
+    await updateItem("user1", "item1", updateBase);
+
+    expect(mocks.collectionFindMany).not.toHaveBeenCalled();
+    const updateArg = mocks.itemUpdate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(updateArg.data).not.toHaveProperty("collections");
+  });
+
+  it("returns null without updating when the item is missing or belongs to someone else", async () => {
+    mocks.itemFindFirst.mockResolvedValue(null);
+
+    const result = await updateItem("user1", "not-mine", {
+      ...updateBase,
+      collectionIds: ["c1"],
+    });
+
+    expect(result).toBeNull();
+    expect(mocks.itemUpdate).not.toHaveBeenCalled();
+    expect(mocks.collectionFindMany).not.toHaveBeenCalled();
   });
 });
 

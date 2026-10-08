@@ -58,6 +58,14 @@ export const createItemSchema = z
     tags: z
       .array(z.string().trim().min(1, "Tags must not be empty"))
       .transform((names) => [...new Set(names)]),
+    // Collections the item is added to (zero, one, or many). Optional —
+    // omitted means "no collections". Deduped, order preserved — ownership
+    // is enforced in the query (only the viewer's own collections are
+    // connected, anything else is silently dropped).
+    collectionIds: z
+      .array(z.string().trim().min(1, "Collection ids must not be empty"))
+      .transform((ids) => [...new Set(ids)])
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.itemType === "link") {
