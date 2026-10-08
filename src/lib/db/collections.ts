@@ -3,6 +3,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { DASHBOARD_LIMITS } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import type { CreateCollectionInput } from "@/lib/collection-create";
 
 export interface CollectionTypeInfo {
   id: string;
@@ -39,6 +40,47 @@ export interface SidebarCollections {
 export interface CollectionStats {
   total: number;
   favorites: number;
+}
+
+export interface CreatedCollection {
+  id: string;
+  name: string;
+  description: string | null;
+  isFavorite: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * Create one collection for a user. Only the two user-editable columns
+ * (`name`, `description`) are written — new collections start unfavorited.
+ * Returns the created row so callers refresh without a second fetch.
+ * DB failures throw — the server action maps them to a generic error.
+ */
+export async function createCollection(
+  userId: string,
+  data: CreateCollectionInput,
+): Promise<CreatedCollection> {
+  try {
+    return await prisma.collection.create({
+      data: {
+        userId,
+        name: data.name,
+        description: data.description,
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        isFavorite: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  } catch (error) {
+    logger.error("[db] createCollection failed", error);
+    throw error;
+  }
 }
 
 const collectionItemsInclude = {

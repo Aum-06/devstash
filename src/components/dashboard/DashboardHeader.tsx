@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
 
-import { ItemCreateButton } from "@/components/items/ItemCreateDialog";
 import { GREETING_HOURS } from "@/lib/constants";
 
 function greetingForHour(hour: number): string {
@@ -26,21 +24,13 @@ export function DashboardHeader({ userName }: DashboardHeaderProps) {
   }, []);
 
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p className="text-xs font-semibold tracking-[0.2em] text-muted-foreground">WORKSPACE / OVERVIEW</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">
-          {greeting}
-          {userName ? `, ${userName}` : ""}.
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">Your developer knowledge, right where you left it.</p>
-      </div>
-      <ItemCreateButton
-        className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-500 font-semibold text-white shadow-lg shadow-purple-500/25 transition-all duration-200 hover:-translate-y-px hover:shadow-xl hover:shadow-purple-500/30 hover:brightness-110 disabled:opacity-70"
-      >
-        <Plus aria-hidden="true" />
-        New item
-      </ItemCreateButton>
+    <div>
+      <p className="text-xs font-semibold tracking-[0.2em] text-muted-foreground">WORKSPACE / OVERVIEW</p>
+      <h1 className="mt-2 text-3xl font-bold tracking-tight">
+        {greeting}
+        {userName ? `, ${userName}` : ""}.
+      </h1>
+      <p className="mt-1 text-sm text-muted-foreground">Your developer knowledge, right where you left it.</p>
     </div>
   );
 }
